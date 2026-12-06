@@ -158,6 +158,16 @@ const Snd = {
     this.noise(1.1, 0.4, 500, 'lowpass', true);
     this.noise(0.15, 0.3, 6000, 'highpass', true);
   },
+  bustedHit() {
+    this.tone(64, 1.4, 'sine', 0.5, 30, true);
+    this.noise(0.9, 0.3, 500, 'lowpass', true);
+    this.noise(0.04, 0.45, 6000, 'highpass', true);                       // щёлк наручников
+    setTimeout(() => this.noise(0.05, 0.4, 5000, 'highpass', true), 95);
+    this.tone(600, 0.38, 'square', 0.07, 1300, true);                       // «вуп» сирены
+  },
+  radio() { this.noise(0.25, 0.08, 3000, 'bandpass'); this.tone(1200, 0.08, 'square', 0.05, null, true); setTimeout(() => this.tone(1500, 0.1, 'square', 0.05, null, true), 130); },
+  copShot(v) { this.noise(0.08, 0.2 * v, 2600, 'highpass'); this.tone(170, 0.06, 'square', 0.07 * v, 55); },
+  hurt() { this.tone(320, 0.12, 'sawtooth', 0.09, 120); },
   doorWhoosh() { this.noise(0.45, 0.12, 2500, 'bandpass'); },
   chime() { this.tone(659, 0.6, 'sine', 0.08, null, true); setTimeout(() => this.tone(523, 0.9, 'sine', 0.08, null, true), 380); },
   update(dt, engineLevel, skidLevel, sirenLevel) {
@@ -235,7 +245,7 @@ let buildings = [], props = [], cars = [], peds = [], particles = [], pickups = 
 let player = null;
 let cam = { x: 0, y: 0, shake: 0, zoom: 1, rot: 0 };
 // кинематографичная смерть и возрождение
-let death = null, respawn = null, hospital = null, timeScale = 1;
+let death = null, respawn = null, hospital = null, station = null, timeScale = 1;
 const D_GRAY = 1.7, D_RED = 4.6, D_BLACK = 5.15, D_RESPAWN = 6.4;
 const easeIO = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 let money = 0, wanted = 0, crimeCd = 0, decayT = 0, bustedMeter = 0, copSpawnT = 0;
@@ -258,17 +268,26 @@ function addProp(type, x, y) {
 }
 function genWorld() {
   buildings = []; props = []; cars = []; peds = []; particles = []; pickups = []; bullets = []; floaters = []; pendingBooms = []; hydrants = [];
-  hospital = null;
+  hospital = null; station = null; roadblocks = [];
   for (let i = 0; i < CELLS; i++) for (let j = 0; j < CELLS; j++) {
     const bx = i * PITCH + ROAD / 2, by = j * PITCH + ROAD / 2;
     if (i === 4 && j === 3) {
       // Больница: вход снизу, перед ним площадка до дороги
       const h = { x: bx + 20, y: by + 22, w: BLOCK - 40, h: BLOCK - 22 - 72, color: '#eef1f4', details: [], hospital: true };
-      h.doorX = h.x + h.w / 2; h.doorY = h.y + h.h; h.blockBottom = by + BLOCK; h.door = 0;
+      h.doorX = h.x + h.w / 2; h.doorY = h.y + h.h; h.blockBottom = by + BLOCK; h.door = 0; h.outDir = 1;
       buildings.push(h); hospital = h;
       addProp('tree', h.doorX - 80, h.doorY + 30); addProp('tree', h.doorX + 80, h.doorY + 30);
       addProp('bench', h.doorX - 50, h.doorY + 22); addProp('bench', h.doorX + 50, h.doorY + 22);
       addProp('lamp', h.doorX - 30, by + BLOCK - 10); addProp('lamp', h.doorX + 30, by + BLOCK - 10);
+      continue;
+    }
+    if (i === 3 && j === 4) {
+      // Полицейский участок: вход сверху, к дороге
+      const st = { x: bx + 20, y: by + 72, w: BLOCK - 40, h: BLOCK - 72 - 22, color: '#3d4f73', details: [], station: true };
+      st.doorX = st.x + st.w / 2; st.doorY = st.y; st.outDir = -1; st.blockTop = by; st.door = 0;
+      buildings.push(st); station = st;
+      addProp('tree', st.doorX - 80, st.doorY - 30); addProp('tree', st.doorX + 80, st.doorY - 30);
+      addProp('lamp', st.doorX - 30, by + 10); addProp('lamp', st.doorX + 30, by + 10);
       continue;
     }
     const isLot = Math.random() < 0.16;
@@ -306,6 +325,10 @@ function genWorld() {
     // припаркованная скорая — её тоже можно угнать
     const amb = makeCar(hospital.doorX + 75, hospital.blockBottom + 15, 0, 'van', '#ffffff');
     amb.ambulance = true; cars.push(amb);
+  }
+  if (station) for (const off of [-80, 80]) {
+    const pc = makeCar(station.doorX + off, station.blockTop - 15, 0, 'police', '#ecf0f1');
+    pc.stationCar = true; cars.push(pc);
   }
   for (let k = 0; k < 9; k++) spawnTraffic(true);
   for (let k = 0; k < 40; k++) spawnPed(rand(WORLD/2 - 700, WORLD/2 + 700), rand(WORLD/2 - 700, WORLD/2 + 700));
@@ -351,6 +374,14 @@ function renderGround() {
     g.fillStyle = 'rgba(229,57,53,0.85)'; g.fillRect(h.doorX - 5, top + 24, 10, 26); g.fillRect(h.doorX - 13, top + 32, 26, 10);
     g.strokeStyle = 'rgba(245,215,110,0.7)'; g.lineWidth = 3; g.setLineDash([10, 8]);
     g.strokeRect(h.doorX + 42, bot + 2, 66, 26); g.setLineDash([]);
+  }
+  if (station) {
+    const h = station, top = h.blockTop, bot = h.doorY;
+    g.fillStyle = '#c3c9d1'; g.fillRect(h.doorX - 38, top, 76, bot - top);
+    g.strokeStyle = 'rgba(0,0,0,0.08)'; g.lineWidth = 1;
+    for (let y = top; y < bot; y += 12) { g.beginPath(); g.moveTo(h.doorX - 38, y); g.lineTo(h.doorX + 38, y); g.stroke(); }
+    g.fillStyle = 'rgba(21,101,192,0.75)'; g.fillRect(h.doorX - 38, top + 4, 76, 5); g.fillRect(h.doorX - 38, bot - 9, 76, 5);
+    starPath(g, h.doorX, (top + bot) / 2, 13, -Math.PI / 2); g.fillStyle = 'rgba(245,215,110,0.8)'; g.fill();
   }
   g.fillStyle = 'rgba(255,255,255,0.5)';
   for (let i = 0; i <= CELLS; i++) for (let j = 0; j <= CELLS; j++) {
@@ -482,8 +513,9 @@ function addCrime(n) {
 }
 
 // ================= УРОН / ВЗРЫВЫ =================
-function damageCar(c, dmg) {
+function damageCar(c, dmg, byPlayer) {
   if (c.wrecked) return;
+  if (byPlayer || c.driver === player) c.lastPlayerHit = time;
   c.hp -= dmg;
   if (c.hp <= 0) {
     c.hp = 0; c.wrecked = true;
@@ -497,7 +529,7 @@ function damageCar(c, dmg) {
     }
     c.ai = null;
     stats.carsDestroyed++;
-    pendingBooms.push({ x: c.x, y: c.y, t: rand(0.05, 0.3) });
+    pendingBooms.push({ x: c.x, y: c.y, t: rand(0.05, 0.3), byPlayer: time - (c.lastPlayerHit ?? -99) < 5 });
   }
 }
 function damagePlayer(dmg) {
@@ -507,7 +539,7 @@ function damagePlayer(dmg) {
   cam.shake = Math.min(16, cam.shake + dmg * 0.15);
   if (player.health <= 0) { player.health = 0; gameOver('wasted'); }
 }
-function explode(x, y, radius) {
+function explode(x, y, radius, byPlayer) {
   radius = radius || 90;
   spawnParticles(x, y, 26, { type: 'fire', color: '#ff6b35', spMin: 40, spMax: 260, lifeMin: 0.2, lifeMax: 0.6, sMin: 6, sMax: 16 });
   spawnParticles(x, y, 18, { type: 'smoke', color: '#555555', spMin: 20, spMax: 120, lifeMin: 0.6, lifeMax: 1.6, sMin: 10, sMax: 22 });
@@ -518,20 +550,21 @@ function explode(x, y, radius) {
   for (const c of cars) {
     const d = Math.hypot(c.x - x, c.y - y);
     if (d < radius + 30) {
-      damageCar(c, (1 - d / (radius + 30)) * 90);
+      damageCar(c, (1 - d / (radius + 30)) * 90, byPlayer);
       c.vx += (c.x - x) / Math.max(d, 1) * 220; c.vy += (c.y - y) / Math.max(d, 1) * 220;
     }
   }
   for (const p of peds) {
     const d = Math.hypot(p.x - x, p.y - y);
-    if (d < radius) knockPed(p, (p.x - x) / Math.max(d, 1) * 260, (p.y - y) / Math.max(d, 1) * 260, true);
+    if (d < radius) knockPed(p, (p.x - x) / Math.max(d, 1) * 260, (p.y - y) / Math.max(d, 1) * 260, true, byPlayer);
     else if (d < radius * 2.2) pedFlee(p, x, y);
   }
   const pd = Math.hypot(player.x - x, player.y - y);
   if (pd < radius) damagePlayer((1 - pd / radius) * 70);
-  if (pd < 700) { addCombo(); if (nearestCopDist() < 700) addCrime(1); }
+  // хаос засчитывается игроку, только если взрыв — его рук дело
+  if (byPlayer && pd < 700) { addCombo(); if (nearestCopDist() < 700) addCrime(1); }
 }
-function knockPed(p, vx, vy, byExplosion) {
+function knockPed(p, vx, vy, byExplosion, byPlayer) {
   if (p.state === 'downed') {
     p.vx += vx * 0.5; p.vy += vy * 0.5;
     if (!p.dead && (Math.hypot(vx, vy) > 250 || byExplosion)) p.dead = true;
@@ -543,13 +576,14 @@ function knockPed(p, vx, vy, byExplosion) {
   p.downT = 0; p.fallT = 0; p.bloodT = 0; p.getUpAt = rand(2.6, 4.2); p.pose = randi(0, 2);
   p.dead = Math.hypot(vx, vy) > 330 || byExplosion;
   p.fallAngle = Math.atan2(vy, vx) + rand(-0.6, 0.6);
+  if (p.cop) { p.gunT = 0; if (byPlayer) addCrime(p.dead ? 2 : 1); }
   if (Math.random() < 0.75) spawnMoney(p.x, p.y, randi(40, 160));
   if (Math.random() < 0.5) pedSay(p, choice(['ААА!', 'Ой!', 'Мама!', 'Помогите!', 'О нет!']));
   Snd.scream();
   for (const q of peds) if (q !== p && dist2(q.x, q.y, p.x, p.y) < 160 * 160) pedFlee(q, p.x, p.y);
 }
 function pedFlee(p, x, y) {
-  if (p.state === 'downed') return;
+  if (p.state === 'downed' || p.cop) return;
   p.state = 'flee'; p.stateT = rand(2, 4); p.threatX = x; p.threatY = y;
   if (Math.random() < 0.4) pedSay(p, choice(['ААА!', 'Беги!', 'Полиция!', 'Что происходит?!', 'Спасите!']));
 }
@@ -602,7 +636,7 @@ function collideCarBuildings(c) {
             spawnParticles(px, py, 8, { type: 'spark', color: '#ffd700', spMin: 60, spMax: 220, lifeMin: 0.15, lifeMax: 0.5, sMin: 1.5, sMax: 3, grav: 200 });
             if (c.driver === player) { cam.shake = Math.min(14, cam.shake + impact * 0.05); Snd.crash(impact / 400); }
             else if (dist2(c.x, c.y, player.x, player.y) < 500 * 500) Snd.crash(impact / 600);
-            addCombo();
+            if (c.driver === player) addCombo();
           }
         }
       }
@@ -640,8 +674,9 @@ function collideCarProps(c) {
 }
 function destroyProp(p, c) {
   p.alive = false;
-  stats.propsDestroyed++;
-  addCombo();
+  // в статистику и комбо идёт только то, что сломал игрок (пулей, пешком или своей машиной)
+  const mine = !c || c.driver === player;
+  if (mine) { stats.propsDestroyed++; addCombo(); }
   if (p.type === 'trash') {
     spawnParticles(p.x, p.y, 12, { type: 'debris', color: '#7f8c8d', spMin: 60, spMax: 240, lifeMin: 0.4, lifeMax: 1.1, sMin: 3, sMax: 7, grav: 350 });
     spawnMoney(p.x, p.y, randi(15, 45));
@@ -683,12 +718,14 @@ function collideCars() {
         a.vx -= (1 + e) * vn * ux * 0.5; a.vy -= (1 + e) * vn * uy * 0.5;
         b.vx += (1 + e) * vn * ux * 0.5; b.vy += (1 + e) * vn * uy * 0.5;
         if (imp > 70) {
-          damageCar(a, imp * 0.1); damageCar(b, imp * 0.1);
+          const byP = a.driver === player || b.driver === player;
+          damageCar(a, imp * 0.1, byP); damageCar(b, imp * 0.1, byP);
           spawnParticles((a.x + b.x) / 2, (a.y + b.y) / 2, 8, { type: 'spark', color: '#ffd700', spMin: 60, spMax: 240, lifeMin: 0.15, lifeMax: 0.5, sMin: 1.5, sMax: 3, grav: 200 });
           if (a.driver === player || b.driver === player) { cam.shake = Math.min(14, cam.shake + imp * 0.05); Snd.crash(imp / 400); }
           else if (dist2(a.x, a.y, player.x, player.y) < 500 * 500) Snd.crash(imp / 600);
-          if ((a.driver === player || b.driver === player) && (a.ai === 'cop' || b.ai === 'cop') && imp > 120) addCrime(1);
-          addCombo();
+          const pcar = a.driver === player ? a : b.driver === player ? b : null, ccar = a.ai === 'cop' ? a : b.ai === 'cop' ? b : null;
+          if (pcar && ccar && imp > 120 && Math.hypot(pcar.vx, pcar.vy) > Math.hypot(ccar.vx, ccar.vy)) addCrime(1);
+          if (byP) addCombo();
         }
       }
     }
@@ -701,14 +738,15 @@ function collideCarPeds() {
     if (cs < 40) continue;
     for (const p of peds) {
       if (p.state === 'downed') continue;
+      if (p.cop && c.ai === 'cop') continue;
       const rr = c.wid * 0.75 + p.r;
       if (dist2(c.x, c.y, p.x, p.y) > rr * rr) continue;
       if (cs > 95) {
-        knockPed(p, c.vx * 1.15, c.vy * 1.15, false);
+        knockPed(p, c.vx * 1.15, c.vy * 1.15, false, c.driver === player);
         if (c.driver === player) stats.pedsHit++;
         Snd.thud();
         if (cs > 160 && c.driver === player) addCrime(1);
-        addCombo();
+        if (c.driver === player) addCombo();
         if (c.driver === player) cam.shake = Math.min(10, cam.shake + 2);
       } else pedFlee(p, c.x, c.y);
     }
@@ -851,66 +889,347 @@ function updateTraffic(c, dt) {
 }
 
 // ================= ПОЛИЦИЯ =================
+// Уровни розыска:
+//  ★      — 1 машина; офицеры выходят и пытаются надеть наручники (не стреляют)
+//  ★★     — 2 машины; офицеры стреляют, машины идут на таран
+//  ★★★    — 3 машины по 2 офицера; кордоны на дороге впереди игрока
+//  ★★★★   — 4 машины; стрельба из окон на ходу
+//  ★★★★★  — 5 машин; два кордона сразу, быстрое подкрепление
+const COP_SHIRT = '#1f3c88', COP_PANTS = '#141c30', COP_CAP = '#0d1730';
+const BUST_TIME = 1.8;
+let roadblocks = [], roadblockCd = 6;
+function copParams() {
+  const w = wanted;
+  return {
+    cars: w, officers: w >= 3 ? 2 : 1, shoot: w >= 2, ram: w >= 2,
+    roadblocks: w >= 3, maxRoadblocks: w >= 5 ? 2 : 1, carShoot: w >= 4,
+    fireRate: [1.2, 1.2, 1.05, 0.85, 0.7, 0.55][w], spread: [0.2, 0.2, 0.17, 0.15, 0.13, 0.11][w],
+    dmg: 6 + w,
+  };
+}
+function losClear(x1, y1, x2, y2) {
+  const n = Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 18);
+  for (let i = 1; i < n; i++) {
+    const t = i / n, x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t;
+    for (const b of buildings) if (x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) return false;
+  }
+  return true;
+}
+function officerCount() { let n = 0; for (const p of peds) if (p.cop) n++; return n; }
+function makeOfficer(x, y) {
+  const p = makePed(clamp(x, 20, WORLD - 20), clamp(y, 20, WORLD - 20));
+  Object.assign(p, {
+    cop: true, state: 'cop', shirt: COP_SHIRT, pants: COP_PANTS, hair: COP_CAP, cap: true,
+    homeCar: null, post: null, shootCd: rand(0.5, 1.2), gunT: 0, sayT: rand(0.5, 2),
+    strafe: Math.random() < 0.5 ? -1 : 1, los: false, losT: 0, detourT: 0, detourS: 1, diveT: 0, diveA: 0,
+  });
+  peds.push(p);
+  return p;
+}
+function copFire(sx, sy, spread) {
+  const pc = player.state === 'driving' ? player.car : null;
+  const tvx = pc ? pc.vx : player.vx, tvy = pc ? pc.vy : player.vy;
+  const tx = player.x + tvx * 0.18, ty = player.y + tvy * 0.18;
+  const a = Math.atan2(ty - sy, tx - sx) + rand(-spread, spread);
+  const mx = sx + Math.cos(a) * 14, my = sy + Math.sin(a) * 14;
+  bullets.push({ x: mx, y: my, vx: Math.cos(a) * 640, vy: Math.sin(a) * 640, life: 0.75, owner: 'cop' });
+  spawnParticles(mx, my, 2, { type: 'flash', color: '#ffeaa7', spMin: 10, spMax: 50, lifeMin: 0.03, lifeMax: 0.07, sMin: 3, sMax: 6 });
+  Snd.copShot(clamp(1 - Math.hypot(player.x - sx, player.y - sy) / 700, 0.15, 1));
+}
+// перемещение офицера с обходом препятствий: упёрся — пробует обойти боком
+function officerMove(p, a, sp, dt) {
+  if (p.detourT > 0) { p.detourT -= dt; a += p.detourS * 1.15; }
+  const ox = p.x, oy = p.y;
+  p.x += Math.cos(a) * sp * dt; p.y += Math.sin(a) * sp * dt;
+  collideBuildings(p, p.r); collidePropsSolid(p);
+  p.x = clamp(p.x, 16, WORLD - 16); p.y = clamp(p.y, 16, WORLD - 16);
+  if (sp > 60 && p.detourT <= 0 && Math.hypot(p.x - ox, p.y - oy) < sp * dt * 0.3) { p.detourT = 0.7; p.detourS = Math.random() < 0.5 ? -1 : 1; }
+  p.moveAng = a; p.animSpeed = clamp(sp / 60, 0, 1.8); p.walkPhase += dt * sp * 0.115;
+}
+function updateOfficer(p, dt) {
+  p.gunT -= dt; p.shootCd -= dt; p.sayT -= dt; p.losT -= dt;
+  const dx = player.x - p.x, dy = player.y - p.y, d = Math.hypot(dx, dy), toP = Math.atan2(dy, dx);
+  let mvA = null, sp = 0, face = null;
+  if (gameState === 'dying') {
+    // сцена: при аресте окружают и держат на мушке
+    const busted = death && death.kind === 'busted';
+    if (busted && d > 48) { mvA = toP; sp = 95; }
+    face = toP; if (busted && d < 300) p.gunT = 0.3;
+  } else if (wanted === 0 || gameState !== 'playing') {
+    // отбой — расходятся
+    if (!p.target || Math.hypot(p.target.x - p.x, p.target.y - p.y) < 12) p.target = randomSidewalkPoint(p.x, p.y, 200, 600);
+    mvA = Math.atan2(p.target.y - p.y, p.target.x - p.x); sp = 60; face = mvA;
+  } else {
+    const P = copParams();
+    if (p.losT <= 0) { p.los = d < 480 && losClear(p.x, p.y, player.x, player.y); p.losT = 0.25; }
+    // уклонение от несущейся машины игрока
+    const pc = player.state === 'driving' ? player.car : null;
+    if (pc && p.diveT <= 0) {
+      const cs = Math.hypot(pc.vx, pc.vy), cd = Math.hypot(p.x - pc.x, p.y - pc.y);
+      if (cs > 130 && cd < 150) {
+        const ca = Math.atan2(pc.vy, pc.vx), rel = angDiff(Math.atan2(p.y - pc.y, p.x - pc.x), ca);
+        if (Math.abs(rel) < 0.45 && Math.random() < 0.75) { p.diveT = 0.45; p.diveA = ca + (rel > 0 ? 1 : -1) * Math.PI / 2; if (Math.random() < 0.4) pedSay(p, 'Осторожно!'); }
+        else if (Math.abs(rel) < 0.45) p.diveT = 0.3, p.diveA = -999;  // не успел среагировать
+      }
+    }
+    const arrest = player.state === 'foot' && (!P.shoot || d < 90);
+    if (p.diveT > 0) { p.diveT -= dt; if (p.diveA !== -999) { mvA = p.diveA; sp = 240; } }
+    else if (p.post && !arrest) {
+      // офицер на кордоне: держит позицию и стреляет
+      const pd = Math.hypot(p.post.x - p.x, p.post.y - p.y);
+      if (pd > 24) { mvA = Math.atan2(p.post.y - p.y, p.post.x - p.x); sp = 110; }
+      face = toP;
+      if (P.shoot && p.los && d < 420) { p.gunT = 0.4; if (p.shootCd <= 0) { copFire(p.x, p.y, P.spread); p.shootCd = P.fireRate * rand(0.8, 1.3); } }
+      if (d > 900) p.post = null;
+    } else if (arrest) {
+      face = toP;
+      if (d > 24) { mvA = toP; sp = 175; }
+    } else if (P.shoot && p.los && d < 320) {
+      // огневая позиция: держим дистанцию 120–230 и смещаемся вбок
+      if (d > 230) { mvA = toP; sp = 130; }
+      else if (d < 120) { mvA = toP + Math.PI; sp = 95; }
+      else { mvA = toP + p.strafe * Math.PI / 2; sp = 50; if (Math.random() < dt * 0.5) p.strafe *= -1; }
+      face = toP; p.gunT = 0.4;
+      if (p.shootCd <= 0) { copFire(p.x, p.y, P.spread); p.shootCd = P.fireRate * rand(0.8, 1.3); }
+    } else { mvA = toP; sp = 170; }
+    if (p.sayT <= 0) {
+      p.sayT = rand(3, 6);
+      if (d < 380 && Math.random() < 0.6) pedSay(p, choice(arrest ? ['Стоять!', 'Руки вверх!', 'Ты арестован!', 'На землю!'] : ['Полиция!', 'Брось оружие!', 'Огонь!', 'Он здесь!', 'Прикройте!', 'Нужна поддержка!']));
+    }
+  }
+  if (mvA !== null) officerMove(p, mvA, sp, dt);
+  else p.animSpeed = lerp(p.animSpeed, 0, 1 - Math.exp(-dt * 10));
+  if (face !== null || mvA !== null) p.angle = lerpAngle(p.angle, face !== null ? face : mvA, dt * 10);
+}
+function deployOfficers(c, n) {
+  for (let i = 0; i < n; i++) {
+    if (officerCount() >= 16) break;
+    const side = i === 0 ? 1 : -1, sa = c.angle + side * Math.PI / 2;
+    const o = makeOfficer(c.x + Math.cos(sa) * (c.wid * 0.5 + 10) + Math.cos(c.angle) * (i ? -6 : 6),
+                          c.y + Math.sin(sa) * (c.wid * 0.5 + 10) + Math.sin(c.angle) * (i ? -6 : 6));
+    o.homeCar = c; o.angle = sa;
+    collideBuildings(o, o.r);
+    if (i === 0) pedSay(o, choice(['Стоять! Полиция!', 'Руки вверх!', 'Ни с места!']));
+  }
+  Snd.click();
+}
+// Навигация патрульной машины по сетке дорог (манхэттенский маршрут от перекрёстка к перекрёстку).
+// Если до цели прямая видимость и недалеко — едем напрямик.
+function copNav(c, tx, ty) {
+  if (Math.hypot(tx - c.x, ty - c.y) < 320 && losClear(c.x, c.y, tx, ty)) return { x: tx, y: ty, turn: false };
+  const P = PITCH, lim = ROAD / 2 + 10;
+  const ci = Math.round(c.x / P), cj = Math.round(c.y / P);
+  const ti = clamp(Math.round(tx / P), 0, CELLS), tj = clamp(Math.round(ty / P), 0, CELLS);
+  const onV = Math.abs(c.x - ci * P) < lim, onH = Math.abs(c.y - cj * P) < lim;
+  if (onV && onH) {
+    // на перекрёстке: выбираем следующий перекрёсток в сторону цели
+    if (ti !== ci && (tj === cj || Math.abs(tx - c.x) >= Math.abs(ty - c.y))) { const ni = ci + Math.sign(ti - ci); return { x: ni * P, y: cj * P, turn: ni === ti && tj !== cj }; }
+    if (tj !== cj) { const nj = cj + Math.sign(tj - cj); return { x: ci * P, y: nj * P, turn: nj === tj && ti !== ci }; }
+    return { x: tx, y: ty, turn: false };
+  }
+  if (onV) {
+    if (ti === ci) return { x: ci * P, y: ty, turn: false };            // цель на этой же улице
+    const dir = Math.sign(ty - c.y) || 1;
+    const ny = (dir > 0 ? Math.ceil(c.y / P) : Math.floor(c.y / P)) * P;
+    return { x: ci * P, y: clamp(ny, 0, WORLD), turn: true };
+  }
+  if (onH) {
+    if (tj === cj) return { x: tx, y: cj * P, turn: false };
+    const dir = Math.sign(tx - c.x) || 1;
+    const nx = (dir > 0 ? Math.ceil(c.x / P) : Math.floor(c.x / P)) * P;
+    return { x: clamp(nx, 0, WORLD), y: cj * P, turn: true };
+  }
+  // съехали с дороги — возвращаемся на ближайшую
+  return Math.abs(c.x - ci * P) < Math.abs(c.y - cj * P) ? { x: ci * P, y: c.y, turn: false } : { x: c.x, y: cj * P, turn: false };
+}
+function newCopState(mode) { return { mode: mode || 'chase', t: 0, shootCd: rand(0.5, 1.5), stuckT: 0, revT: 0, stuckN: 0, deployed: false }; }
+function parkedPhysics(c, dt) {
+  if (Math.hypot(c.vx, c.vy) <= 2) { c.speed = 0; return; }
+  c.vx *= Math.exp(-3 * dt); c.vy *= Math.exp(-3 * dt);
+  c.x += c.vx * dt; c.y += c.vy * dt;
+  c.speed = Math.hypot(c.vx, c.vy);
+  collideCarBuildings(c); collideCarProps(c);
+}
 function spawnCop() {
-  const a = rand(0, TAU), d = rand(750, 1000);
+  // на дороге за пределами экрана; в погоне на машине — чаще спереди и сбоку
+  const pc = player.state === 'driving' ? player.car : null;
+  let a = rand(0, TAU);
+  if (pc && Math.hypot(pc.vx, pc.vy) > 150 && Math.random() < 0.55) a = Math.atan2(pc.vy, pc.vx) + rand(-1, 1);
+  const d = rand(780, 1000);
   let x = clamp(player.x + Math.cos(a) * d, 60, WORLD - 60);
   let y = clamp(player.y + Math.sin(a) * d, 60, WORLD - 60);
-  if (Math.random() < 0.5) x = clamp(Math.round(x / PITCH) * PITCH, 0, WORLD);
-  else y = clamp(Math.round(y / PITCH) * PITCH, 0, WORLD);
+  if (Math.random() < 0.5) x = clamp(Math.round(x / PITCH) * PITCH, 20, WORLD - 20);
+  else y = clamp(Math.round(y / PITCH) * PITCH, 20, WORLD - 20);
   const c = makeCar(x, y, Math.atan2(player.y - y, player.x - x), 'police', '#ecf0f1');
-  c.ai = 'cop';
+  c.ai = 'cop'; c.cop = newCopState('chase');
   cars.push(c);
 }
 function updateCop(c, dt) {
-  const pvx = player.state === 'driving' && player.car ? player.car.vx : player.vx;
-  const pvy = player.state === 'driving' && player.car ? player.car.vy : player.vy;
-  const tx = player.x + pvx * 0.35, ty = player.y + pvy * 0.35;
-  const desired = Math.atan2(ty - c.y, tx - c.x);
-  const ad = angDiff(desired, c.angle);
+  const st = c.cop || (c.cop = newCopState());
+  st.t += dt; st.shootCd -= dt;
+  if (st.mode === 'block') { parkedPhysics(c, dt); return; }
+  if (gameState !== 'playing' && st.mode !== 'leave') { updateCar(c, dt, { throttle: 0, brake: true, steer: 0, handbrake: false, noReverse: true }); return; }
+  if (wanted === 0 && st.mode !== 'leave') st.mode = 'leave';
+  const P = copParams();
+  const pc = player.state === 'driving' ? player.car : null;
+  const dx = player.x - c.x, dy = player.y - c.y, d = Math.hypot(dx, dy);
+  let tx, ty, throttle = 1, brake = false, hb = false, wantSpeed = CAR_TYPES.police.max;
+  if (st.mode === 'leave') {
+    tx = c.x - dx; ty = c.y - dy; wantSpeed = 240;
+    if (d > 1100) c.remove = true;
+  } else if (st.mode === 'wait') {
+    // офицеры работают пешком, машина ждёт
+    updateCar(c, dt, { throttle: 0, brake: true, steer: 0, handbrake: false, noReverse: true });
+    const playerFast = pc && Math.hypot(pc.vx, pc.vy) > 110;
+    if (d > 420 || (playerFast && d > 200)) {
+      peds = peds.filter(p => !(p.homeCar === c && p.state === 'cop' && dist2(p.x, p.y, c.x, c.y) < 170 * 170));
+      st.mode = 'chase'; st.deployed = false; st.t = 0;
+    }
+    return;
+  } else if (pc) {
+    if (P.ram && d < 280) {
+      // таран: целимся в машину игрока с небольшим упреждением и не тормозим
+      const lead = clamp(d / 600, 0.08, 0.35);
+      tx = pc.x + pc.vx * lead; ty = pc.y + pc.vy * lead;
+    } else {
+      const lead = clamp(d / 450, 0.2, 1.0);
+      tx = player.x + pc.vx * lead; ty = player.y + pc.vy * lead;
+      if (!P.ram && d < 200) wantSpeed = Math.hypot(pc.vx, pc.vy) + 70;
+    }
+  } else {
+    tx = player.x + player.vx * 0.3; ty = player.y + player.vy * 0.3;
+    wantSpeed = clamp((d - 70) * 1.3, 0, CAR_TYPES.police.max);
+    // рядом с пешим игроком: тормозим и высаживаем офицеров
+    if ((d < 150 || (d < 280 && c.speed < 20 && st.t > 2)) && !st.deployed) {
+      brake = true; throttle = 0;
+      if (c.speed < 45) { deployOfficers(c, P.officers); st.mode = 'wait'; st.deployed = true; return; }
+    }
+  }
+  // стрельба из окна на ходу
+  if (st.mode !== 'leave' && P.carShoot && d < 280 && st.shootCd <= 0) {
+    st.shootCd = rand(0.45, 0.8);
+    if (losClear(c.x, c.y, player.x, player.y)) copFire(c.x, c.y, P.spread * 1.3);
+  }
+  if (st.mode !== 'leave') {
+    const nav = copNav(c, tx, ty);
+    if (nav.x !== tx || nav.y !== ty) {
+      tx = nav.x; ty = nav.y;
+      // перед поворотом на перекрёстке сбрасываем скорость
+      if (nav.turn && Math.hypot(tx - c.x, ty - c.y) < 160) wantSpeed = Math.min(wantSpeed, 210);
+    }
+  }
+  const ad = angDiff(Math.atan2(ty - c.y, tx - c.x), c.angle);
   const steer = clamp(ad * 2.4, -1, 1);
-  const d = Math.hypot(tx - c.x, ty - c.y);
-  // скорость по дистанции: далеко — полный газ, рядом — плавный подъезд и остановка
-  const wantSpeed = clamp(d * 1.1, 0, CAR_TYPES.police.max);
-  let throttle = 1, brake = false, hb = false;
-  if (c.speed > wantSpeed + 30) brake = true;
-  else if (c.speed < wantSpeed - 20) throttle = 1;
-  else throttle = 0.25;
-  if (d < 48) { throttle = 0; brake = true; }
+  if (!brake) {
+    if (c.speed > wantSpeed + 30) { brake = true; throttle = 0; }
+    else if (c.speed > wantSpeed - 20) throttle = 0.3;
+  }
   if (Math.abs(ad) > 1.1 && c.speed > 220) hb = true;
   if (Math.abs(ad) > 2.4 && c.speed > 150) brake = true;
+  // упёрлись — сдаём назад с обратным рулём
+  if (st.revT > 0) {
+    st.revT -= dt;
+    updateCar(c, dt, { throttle: 0, brake: true, steer: -steer, handbrake: false, noReverse: false });
+    return;
+  }
   updateCar(c, dt, { throttle, brake, steer, handbrake: hb, noReverse: true });
-  // анти-застревание: только если коп далеко от игрока и стоит
-  if (c.speed < 15 && d > 250) {
-    c.stuckT += dt;
-    if (c.stuckT > 2.5) {
-      const a = rand(0, TAU);
-      c.x = clamp(player.x + Math.cos(a) * 800, 60, WORLD - 60);
-      c.y = clamp(player.y + Math.sin(a) * 800, 60, WORLD - 60);
-      if (Math.random() < 0.5) c.x = clamp(Math.round(c.x / PITCH) * PITCH, 0, WORLD);
-      else c.y = clamp(Math.round(c.y / PITCH) * PITCH, 0, WORLD);
-      c.vx = 0; c.vy = 0; c.stuckT = 0;
+  if (c.speed < 18 && !brake && throttle > 0.5) {
+    st.stuckT += dt;
+    if (st.stuckT > 0.9) {
+      st.stuckT = 0; st.revT = 0.9; st.stuckN++;
+      if (st.stuckN > 3 && d > 550) {
+        // совсем застрял далеко от игрока — переставляем на дорогу
+        const a = rand(0, TAU);
+        c.x = clamp(player.x + Math.cos(a) * 800, 60, WORLD - 60);
+        c.y = clamp(player.y + Math.sin(a) * 800, 60, WORLD - 60);
+        if (Math.random() < 0.5) c.x = clamp(Math.round(c.x / PITCH) * PITCH, 20, WORLD - 20);
+        else c.y = clamp(Math.round(c.y / PITCH) * PITCH, 20, WORLD - 20);
+        c.vx = 0; c.vy = 0; st.stuckN = 0; st.revT = 0;
+      }
     }
-  } else c.stuckT = 0;
+  } else { st.stuckT = 0; if (c.speed > 120) st.stuckN = 0; }
+}
+// Кордон: две машины поперёк дороги перед перекрёстком впереди игрока + офицеры с оружием
+function trySpawnRoadblock() {
+  const pc = player.car;
+  if (!pc || Math.hypot(pc.vx, pc.vy) < 120) return false;
+  const horiz = Math.abs(pc.vx) > Math.abs(pc.vy);
+  const sign = Math.sign(horiz ? pc.vx : pc.vy);
+  const cross = horiz ? player.y : player.x;
+  const roadC = Math.round(cross / PITCH) * PITCH;
+  if (Math.abs(cross - roadC) > ROAD / 2 + 10 || roadC <= 0 || roadC >= WORLD) return false;
+  const along = horiz ? player.x : player.y;
+  for (let k = 1; k < CELLS; k++) {
+    const ix = k * PITCH, dd = (ix - along) * sign;
+    if (dd < 650 || dd > 1050) continue;
+    const pos = ix - sign * (ROAD / 2 + 40);
+    buildRoadblock(horiz ? pos : roadC, horiz ? roadC : pos, horiz, sign);
+    return true;
+  }
+  return false;
+}
+function buildRoadblock(x, y, horiz, sign) {
+  const rb = { x, y, cars: [], officers: [] };
+  for (const off of [-26, 26]) {
+    const ang = (horiz ? Math.PI / 2 : 0) + (off > 0 ? 0.25 : -0.25);
+    const c = makeCar(horiz ? x : x + off, horiz ? y + off : y, ang, 'police', '#ecf0f1');
+    c.ai = 'cop'; c.cop = newCopState('block');
+    cars.push(c); rb.cars.push(c);
+  }
+  for (const off of [-50, 50]) addProp('cone', horiz ? x - sign * 22 : x + off, horiz ? y + off : y - sign * 22);
+  const n = wanted >= 5 ? 3 : 2;
+  for (let i = 0; i < n; i++) {
+    const off = (i - (n - 1) / 2) * 34;
+    const px = horiz ? x + sign * 36 : x + off, py = horiz ? y + off : y + sign * 36;
+    const o = makeOfficer(px, py); o.post = { x: px, y: py }; o.angle = horiz ? (sign > 0 ? Math.PI : 0) : (sign > 0 ? -Math.PI / 2 : Math.PI / 2);
+    rb.officers.push(o);
+  }
+  roadblocks.push(rb);
+  toast('Впереди полицейский кордон!');
+  Snd.radio();
 }
 function nearestCopDist() {
   let m = Infinity;
-  for (const c of cars) if (c.ai === 'cop') m = Math.min(m, Math.hypot(c.x - player.x, c.y - player.y));
+  for (const c of cars) if (c.ai === 'cop' && !(c.cop && c.cop.mode === 'leave')) m = Math.min(m, Math.hypot(c.x - player.x, c.y - player.y));
+  for (const p of peds) if (p.cop && p.state === 'cop') m = Math.min(m, Math.hypot(p.x - player.x, p.y - player.y));
   return m;
 }
 function updatePolice(dt) {
-  const cops = cars.filter(c => c.ai === 'cop');
-  if (wanted > 0) {
-    if (cops.length < wanted) {
-      copSpawnT -= dt;
-      if (copSpawnT <= 0) { spawnCop(); copSpawnT = 1.2; }
+  const P = copParams();
+  let chasers = 0;
+  for (const c of cars) if (c.ai === 'cop' && !c.wrecked && c.cop && c.cop.mode !== 'block' && c.cop.mode !== 'leave') chasers++;
+  if (wanted > 0 && chasers < P.cars) {
+    copSpawnT -= dt;
+    if (copSpawnT <= 0) { spawnCop(); copSpawnT = wanted >= 4 ? 0.8 : 1.4; }
+  }
+  // кордоны
+  roadblockCd -= dt;
+  if (P.roadblocks && roadblockCd <= 0 && player.state === 'driving' && roadblocks.length < P.maxRoadblocks) {
+    roadblockCd = trySpawnRoadblock() ? (wanted >= 5 ? 9 : 14) : 1;
+  }
+  for (let i = roadblocks.length - 1; i >= 0; i--) {
+    const rb = roadblocks[i];
+    if (dist2(rb.x, rb.y, player.x, player.y) > 1300 * 1300) {
+      cars = cars.filter(c => !rb.cars.includes(c) || c.driver === player);
+      peds = peds.filter(p => !rb.officers.includes(p));
+      roadblocks.splice(i, 1);
     }
-  } else for (const c of cops) c.ai = null;
-  if (player.state === 'foot' && wanted > 0) {
-    let near = false;
-    for (const c of cops) if (c.speed < 70 && dist2(c.x, c.y, player.x, player.y) < 55 * 55) { near = true; break; }
-    if (near) { bustedMeter += dt; if (bustedMeter > 2.2) gameOver('busted'); }
-    else bustedMeter = Math.max(0, bustedMeter - dt * 1.5);
-  } else bustedMeter = Math.max(0, bustedMeter - dt * 2);
+  }
+  // задержание: пешком — офицер вплотную или стоящая рядом патрульная машина;
+  // в машине — почти стоим, а рядом офицер или нас зажали патрульные машины
+  let arrest = false;
+  if (wanted > 0) {
+    if (player.state === 'foot') {
+      for (const p of peds) if (p.cop && p.state === 'cop' && dist2(p.x, p.y, player.x, player.y) < 34 * 34) { arrest = true; break; }
+      if (!arrest) for (const c of cars) if (c.ai === 'cop' && c.speed < 70 && dist2(c.x, c.y, player.x, player.y) < 55 * 55) { arrest = true; break; }
+    } else if (player.car && Math.hypot(player.car.vx, player.car.vy) < 30) {
+      const pc = player.car;
+      for (const p of peds) if (p.cop && p.state === 'cop' && dist2(p.x, p.y, pc.x, pc.y) < 44 * 44) { arrest = true; break; }
+      if (!arrest) for (const c of cars) if (c !== pc && c.ai === 'cop' && dist2(c.x, c.y, pc.x, pc.y) < 58 * 58) { arrest = true; break; }
+    }
+  }
+  if (arrest) { bustedMeter += dt * (player.state === 'foot' ? 1 : 0.6); if (bustedMeter > BUST_TIME) gameOver('busted'); }
+  else bustedMeter = Math.max(0, bustedMeter - dt * 1.5);
   crimeCd -= dt;
   if (crimeCd <= 0 && wanted > 0) {
     if (nearestCopDist() > 650) {
@@ -936,13 +1255,15 @@ function tryEnterExit() {
   }
   let best = null, bd = 60 * 60;
   for (const c of cars) {
-    if (c.wrecked) continue;
+    if (c.wrecked || Math.hypot(c.vx, c.vy) > 80) continue;
     const d2 = dist2(c.x, c.y, player.x, player.y);
     if (d2 < bd) { bd = d2; best = c; }
   }
   if (best) {
-    if (best.ai === 'traffic') { addCrime(1); toast('Угон автомобиля!'); }
-    best.ai = null;
+    if (best.type === 'police') { addCrime(1); toast('Угон полицейской машины!'); }
+    else if (best.ai === 'traffic') { addCrime(1); toast('Угон автомобиля!'); }
+    for (const rb of roadblocks) rb.cars = rb.cars.filter(c => c !== best);
+    best.ai = null; best.cop = null;
     best.driver = player;
     player.car = best; player.state = 'driving';
     Snd.click();
@@ -957,7 +1278,7 @@ function doPunch() {
     const dx = p.x - player.x, dy = p.y - player.y;
     const d = Math.hypot(dx, dy);
     if (d < 52 && Math.abs(angDiff(Math.atan2(dy, dx), player.angle)) < 0.9) {
-      knockPed(p, fx * 200, fy * 200, false);
+      knockPed(p, fx * 200, fy * 200, false, true);
       Snd.punch();
       addCrime(1);
       addCombo();
@@ -967,6 +1288,7 @@ function doPunch() {
 }
 function doShoot() {
   player.shootCd = 0.13; player.gunT = 0.25;
+  if (wanted === 1 && nearestCopDist() < 450) addCrime(1);
   Snd.shot();
   const a = player.angle + rand(-0.03, 0.03);
   const sx = player.x + Math.cos(player.angle) * 16, sy = player.y + Math.sin(player.angle) * 16;
@@ -977,6 +1299,7 @@ function doShoot() {
 function updateBullets(dt) {
   for (let i = bullets.length - 1; i >= 0; i--) {
     const b = bullets[i];
+    const byCop = b.owner === 'cop';
     b.life -= dt;
     b.x += b.vx * dt; b.y += b.vy * dt;
     let dead = b.life <= 0;
@@ -986,18 +1309,34 @@ function updateBullets(dt) {
         dead = true; break;
       }
     }
+    // полицейская пуля попадает в игрока / его машину
+    if (!dead && byCop && gameState === 'playing') {
+      if (player.state === 'foot' && dist2(b.x, b.y, player.x, player.y) < 13 * 13) {
+        damagePlayer(copParams().dmg); Snd.hurt();
+        spawnParticles(b.x, b.y, 6, { type: 'spark', color: '#b71c1c', spMin: 40, spMax: 140, lifeMin: 0.15, lifeMax: 0.4, sMin: 2, sMax: 3.5, grav: 150 });
+        dead = true;
+      } else if (player.state === 'driving' && player.car) {
+        const pc = player.car;
+        if (dist2(b.x, b.y, pc.x, pc.y) < (pc.wid * 0.9 + 4) * (pc.wid * 0.9 + 4)) {
+          damageCar(pc, 4); damagePlayer(1.2);
+          spawnParticles(b.x, b.y, 5, { type: 'spark', color: '#ffd700', spMin: 60, spMax: 200, lifeMin: 0.1, lifeMax: 0.4, sMin: 1.5, sMax: 3, grav: 200 });
+          dead = true;
+        }
+      }
+    }
     if (!dead) for (const p of peds) {
-      if (p.state === 'downed') continue;
+      if (p.state === 'downed' || (byCop && p.cop)) continue;
       if (dist2(b.x, b.y, p.x, p.y) < 15 * 15) {
-        knockPed(p, b.vx * 0.35, b.vy * 0.35, false);
-        addCrime(1); addCombo(); stats.pedsHit++;
+        knockPed(p, b.vx * 0.35, b.vy * 0.35, false, !byCop);
+        if (!byCop) { addCrime(1); addCombo(); stats.pedsHit++; }
         dead = true; break;
       }
     }
     if (!dead) for (const c of cars) {
-      if (c.wrecked) continue;
+      if (c.wrecked || (byCop && (c.ai === 'cop' || c.driver === player))) continue;
       if (dist2(b.x, b.y, c.x, c.y) < (c.wid * 0.9 + 6) * (c.wid * 0.9 + 6)) {
-        damageCar(c, 7);
+        damageCar(c, 7, !byCop);
+        if (!byCop && c.ai === 'cop') addCrime(1);
         spawnParticles(b.x, b.y, 5, { type: 'spark', color: '#ffd700', spMin: 60, spMax: 200, lifeMin: 0.1, lifeMax: 0.4, sMin: 1.5, sMax: 3, grav: 200 });
         dead = true; break;
       }
@@ -1005,7 +1344,7 @@ function updateBullets(dt) {
     if (!dead) for (const p of props) {
       if (!p.alive) continue;
       if (dist2(b.x, b.y, p.x, p.y) < (p.r + 4) * (p.r + 4)) {
-        if (p.type !== 'tree') destroyProp(p, null);
+        if (p.type !== 'tree') destroyProp(p, byCop ? { driver: null } : null);
         dead = true; break;
       }
     }
@@ -1067,13 +1406,14 @@ function updatePlayer(dt) {
 // ================= ПЕШЕХОДЫ =================
 function updatePed(p, dt) {
   p.bubbleT -= dt; if (p.bubbleT <= 0) p.bubble = null;
+  if (p.cop && p.state !== 'downed') { updateOfficer(p, dt); return; }
   if (p.state === 'downed') {
     p.x += p.vx * dt; p.y += p.vy * dt;
     p.vx *= Math.exp(-4 * dt); p.vy *= Math.exp(-4 * dt);
     p.animSpeed = 0;
     collideBuildings(p, p.r);
     p.fallT += dt; p.bloodT += dt;
-    if (!p.dead) { p.downT += dt; if (p.downT > p.getUpAt) { p.state = 'walk'; p.target = randomSidewalkPoint(p.x, p.y, 80, 400); } }
+    if (!p.dead) { p.downT += dt; if (p.downT > p.getUpAt) { p.state = p.cop ? 'cop' : 'walk'; p.target = randomSidewalkPoint(p.x, p.y, 80, 400); } }
     return;
   }
   let tx, ty, sp;
@@ -1136,7 +1476,7 @@ function updateCars(dt) {
   collideCarPeds();
   for (let i = cars.length - 1; i >= 0; i--) {
     const c = cars[i];
-    if (c.ai === 'traffic' && dist2(c.x, c.y, player.x, player.y) > 1250 * 1250) cars.splice(i, 1);
+    if (c.remove || (c.ai === 'traffic' && dist2(c.x, c.y, player.x, player.y) > 1250 * 1250)) cars.splice(i, 1);
   }
   const tc = cars.filter(c => c.ai === 'traffic').length;
   if (tc < 9 && Math.random() < dt * 2) spawnTraffic(false);
@@ -1222,16 +1562,45 @@ function drawHospital(b) {
   ctx.fillStyle = '#c62828'; rr(ctx, b.doorX - 44, b.y + b.h - 26, 88, 15, 4); ctx.fill();
   ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10px Arial'; ctx.fillText('БОЛЬНИЦА', b.doorX, b.y + b.h - 18);
   ctx.textBaseline = 'alphabetic';
+  drawDoors(b, b.y + b.h - 6);
+  ctx.globalAlpha = 1;
+}
+function drawDoors(b, y) {
   const open = b.door || 0;
-  ctx.fillStyle = '#263238'; ctx.fillRect(b.doorX - 22, b.y + b.h - 6, 44, 6);
+  ctx.fillStyle = '#263238'; ctx.fillRect(b.doorX - 22, y, 44, 6);
   ctx.fillStyle = 'rgba(150,210,240,0.9)';
-  ctx.fillRect(b.doorX - 21 - open * 17, b.y + b.h - 5, 20, 4);
-  ctx.fillRect(b.doorX + 1 + open * 17, b.y + b.h - 5, 20, 4);
+  ctx.fillRect(b.doorX - 21 - open * 17, y + 1, 20, 4);
+  ctx.fillRect(b.doorX + 1 + open * 17, y + 1, 20, 4);
+}
+function drawStation(b) {
+  const near = gameState === 'playing' && player && Math.abs(player.x - (b.x + b.w/2)) < b.w/2 + 10 && Math.abs(player.y - (b.y + b.h/2)) < b.h/2 + 10;
+  ctx.globalAlpha = near ? 0.35 : 1;
+  ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(b.x + 7, b.y + 9, b.w, b.h);
+  ctx.fillStyle = b.color; ctx.fillRect(b.x, b.y, b.w, b.h);
+  ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(b.x, b.y + b.h - 8, b.w, 8); ctx.fillRect(b.x + b.w - 8, b.y, 8, b.h);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(b.x, b.y, b.w, 6); ctx.fillRect(b.x, b.y, 6, b.h);
+  ctx.strokeStyle = 'rgba(0,0,0,0.2)'; ctx.lineWidth = 4; ctx.strokeRect(b.x + 9, b.y + 9, b.w - 18, b.h - 18);
+  // эмблема: золотая звезда на синем круге
+  const cx = b.x + b.w * 0.5, cy = b.y + b.h * 0.56;
+  ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.arc(cx, cy, 33, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#f5d76e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, 28, 0, TAU); ctx.stroke();
+  starPath(ctx, cx, cy, 21, -Math.PI / 2); ctx.fillStyle = '#f5d76e'; ctx.fill();
+  ctx.fillStyle = '#1b2a4a'; ctx.beginPath(); ctx.arc(cx, cy, 6, 0, TAU); ctx.fill();
+  // кондиционеры и антенна с огоньком
+  ctx.fillStyle = '#90a4ae'; ctx.fillRect(b.x + 16, b.y + b.h - 30, 16, 12); ctx.fillRect(b.x + 36, b.y + b.h - 30, 16, 12);
+  ctx.fillStyle = '#b0bec5'; ctx.beginPath(); ctx.arc(b.x + b.w - 24, b.y + b.h - 26, 5, 0, TAU); ctx.fill();
+  ctx.fillStyle = Math.floor(time * 2) % 2 ? '#ff5252' : '#5d1f1f'; ctx.beginPath(); ctx.arc(b.x + b.w - 24, b.y + b.h - 26, 2, 0, TAU); ctx.fill();
+  // вывеска и двери (вход сверху)
+  ctx.fillStyle = '#1565c0'; rr(ctx, b.doorX - 44, b.y + 10, 88, 15, 4); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('ПОЛИЦИЯ', b.doorX, b.y + 18); ctx.textBaseline = 'alphabetic';
+  drawDoors(b, b.y);
   ctx.globalAlpha = 1;
 }
 function drawBuildings() {
   for (const b of buildings) {
     if (b.hospital) { drawHospital(b); continue; }
+    if (b.station) { drawStation(b); continue; }
     const near = player && Math.abs(player.x - (b.x + b.w/2)) < b.w/2 + 40 && Math.abs(player.y - (b.y + b.h/2)) < b.h/2 + 40;
     ctx.globalAlpha = near ? 0.3 : 1;
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
@@ -1278,11 +1647,15 @@ function drawCar(c) {
     ctx.fillStyle = '#2c3e50'; rr(ctx, -c.len*0.24, -c.wid*0.38, c.len*0.42, c.wid*0.76, 5); ctx.fill();
     ctx.fillStyle = '#ecf0f1'; ctx.font = 'bold 7px Arial'; ctx.textAlign = 'center';
     ctx.fillText('POLICE', 0, 2.5);
+    const lit = c.ai === 'cop' || c.driver === player;
     const ph = Math.floor(time * 5 + c.lightPhase) % 2;
-    ctx.fillStyle = ph === 0 ? '#ff2d2d' : '#2d7dff';
-    rr(ctx, -5, -c.wid*0.3, 10, c.wid*0.6, 2); ctx.fill();
-    ctx.fillStyle = ph === 0 ? 'rgba(255,45,45,0.25)' : 'rgba(45,125,255,0.25)';
-    ctx.beginPath(); ctx.arc(0, 0, 26, 0, TAU); ctx.fill();
+    // мигалка: половинки красная/синяя, горят только у патрульных в деле
+    ctx.fillStyle = lit && ph === 0 ? '#ff2d2d' : '#7a2a2a'; rr(ctx, -5, -c.wid*0.3, 10, c.wid*0.3, 2); ctx.fill();
+    ctx.fillStyle = lit && ph === 1 ? '#2d7dff' : '#2a3f7a'; rr(ctx, -5, 0, 10, c.wid*0.3, 2); ctx.fill();
+    if (lit) {
+      ctx.fillStyle = ph === 0 ? 'rgba(255,45,45,0.22)' : 'rgba(45,125,255,0.22)';
+      ctx.beginPath(); ctx.arc(0, ph === 0 ? -6 : 6, 28, 0, TAU); ctx.fill();
+    }
   }
   if (c.type === 'taxi' && !c.wrecked) {
     ctx.fillStyle = '#111111'; ctx.fillRect(-c.len*0.24, -2, c.len*0.42, 4);
@@ -1332,7 +1705,8 @@ function drawHead(p, hx) {
     ctx.beginPath(); ctx.arc(hx - 0.4, 0, 4.8, 0, TAU); ctx.fill();
     ctx.beginPath(); ctx.ellipse(hx + 4.3, 0, 2.7, 4.1, 0, 0, TAU); ctx.fill();   // козырёк
     ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(hx + 4.3, 0, 1.6, 3.2, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.beginPath(); ctx.arc(hx - 1.8, -1.6, 1.8, 0, TAU); ctx.fill();
+    if (p.cop) { ctx.fillStyle = '#f5d76e'; ctx.beginPath(); ctx.arc(hx + 2.2, 0, 1.3, 0, TAU); ctx.fill(); }
+    else { ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.beginPath(); ctx.arc(hx - 1.8, -1.6, 1.8, 0, TAU); ctx.fill(); }
   } else {
     ctx.fillStyle = p.hair;
     ctx.beginPath(); ctx.arc(hx - 1.1, 0, 4.4, 0, TAU); ctx.fill();
@@ -1343,7 +1717,7 @@ function drawPersonBody(p) {
   const sp = clamp(p.animSpeed, 0, 1.8);
   const ph = p.walkPhase, s = Math.sin(ph);
   const moving = sp > 0.05;
-  const panic = p.state === 'flee';
+  const panic = p.state === 'flee' || p.handsUp;
   const stride = moving ? s * (2.2 + sp * 3.6) : 0;
   // подпрыгивание при шаге = чуть ближе к камере; в покое — дыхание
   const bobK = 1 + (moving ? Math.abs(Math.cos(ph)) * sp * 0.04 : Math.sin(time * 2.4 + ph) * 0.012);
@@ -1388,6 +1762,10 @@ function drawPersonBody(p) {
   ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 1; ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,0.15)';
   ctx.beginPath(); ctx.ellipse(1.2, 0, 2.8, 6.8, 0, 0, TAU); ctx.fill();
+  if (p.cop) {
+    starPath(ctx, 1.2, -4.8, 2.1, 0); ctx.fillStyle = '#f5d76e'; ctx.fill();   // жетон
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(-1.5, -9, 3, 1.6); ctx.fillRect(-1.5, 7.4, 3, 1.6); // погоны
+  }
   if (gun) {
     ctx.fillStyle = '#1b1b1b'; ctx.fillRect(11.5, 0.2, 9, 3.2);
     ctx.fillStyle = '#444444'; ctx.fillRect(11.5, 2.4, 3, 2.6);
@@ -1397,7 +1775,8 @@ function drawPersonBody(p) {
   drawHead(p, 0.6 + lean);
   // паника: руки вскинуты над головой и машут
   if (panic) {
-    const f1 = Math.sin(time * 19 + ph) * 2.4, f2 = Math.sin(time * 19 + ph + 2.1) * 2.4;
+    const fa = p.handsUp ? 0.25 : 2.4;
+    const f1 = Math.sin(time * 19 + ph) * fa, f2 = Math.sin(time * 19 + ph + 2.1) * fa;
     drawArm(p, -1, 4 + f1, -5.5 - Math.abs(f1) * 0.5);
     drawArm(p, 1, 4 + f2, 5.5 + Math.abs(f2) * 0.5);
   }
@@ -1501,8 +1880,9 @@ function drawPickups() {
   }
 }
 function drawBullets() {
-  ctx.strokeStyle = 'rgba(255,240,150,0.9)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+  ctx.lineWidth = 2.5; ctx.lineCap = 'round';
   for (const b of bullets) {
+    ctx.strokeStyle = b.owner === 'cop' ? 'rgba(255,120,90,0.95)' : 'rgba(255,240,150,0.9)';
     ctx.beginPath(); ctx.moveTo(b.x - b.vx * 0.02, b.y - b.vy * 0.02); ctx.lineTo(b.x, b.y); ctx.stroke();
   }
 }
@@ -1564,7 +1944,7 @@ function render() {
   if (player.state === 'dead') drawDownedPed(player);
   for (const c of cars) drawCar(c);
   for (const p of peds) drawPed(p);
-  if (player.state === 'foot') drawPlayer();
+  if (player.state === 'foot' || player.state === 'arrested') drawPlayer();
   drawParticles();
   drawBuildings();
   drawFloaters();
@@ -1602,6 +1982,20 @@ function drawMinimap() {
     ctx.beginPath(); ctx.moveTo(mx + i * PITCH * s, my); ctx.lineTo(mx + i * PITCH * s, my + MM); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(mx, my + i * PITCH * s); ctx.lineTo(mx + MM, my + i * PITCH * s); ctx.stroke();
   }
+  if (hospital) {
+    const hx = mx + hospital.doorX * s, hy = my + (hospital.y + hospital.h / 2) * s;
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(hx - 5, hy - 5, 10, 10);
+    ctx.fillStyle = '#e53935'; ctx.fillRect(hx - 1.2, hy - 4, 2.4, 8); ctx.fillRect(hx - 4, hy - 1.2, 8, 2.4);
+  }
+  if (station) {
+    const sx = mx + station.doorX * s, sy = my + (station.y + station.h / 2) * s;
+    ctx.fillStyle = '#1565c0'; ctx.fillRect(sx - 5, sy - 5, 10, 10);
+    starPath(ctx, sx, sy, 4, -Math.PI / 2); ctx.fillStyle = '#f5d76e'; ctx.fill();
+  }
+  for (const rb of roadblocks) {
+    ctx.fillStyle = Math.floor(time * 4) % 2 ? '#ff2d2d' : '#2d7dff';
+    ctx.fillRect(mx + rb.x * s - 3, my + rb.y * s - 3, 6, 6);
+  }
   ctx.fillStyle = '#7CFC00';
   for (const m of pickups) ctx.fillRect(mx + m.x * s - 1, my + m.y * s - 1, 2.5, 2.5);
   for (const c of cars) {
@@ -1609,6 +2003,8 @@ function drawMinimap() {
     ctx.fillStyle = 'rgba(200,200,200,0.6)';
     ctx.fillRect(mx + c.x * s - 1.5, my + c.y * s - 1.5, 3, 3);
   }
+  ctx.fillStyle = '#5c8dff';
+  for (const p of peds) if (p.cop && p.state === 'cop') ctx.fillRect(mx + p.x * s - 1.2, my + p.y * s - 1.2, 2.4, 2.4);
   for (const c of cars) if (c.ai === 'cop') {
     ctx.fillStyle = Math.floor(time * 4) % 2 ? '#ff2d2d' : '#2d7dff';
     ctx.beginPath(); ctx.arc(mx + c.x * s, my + c.y * s, 3.5, 0, TAU); ctx.fill();
@@ -1657,9 +2053,11 @@ function drawHUD() {
     ctx.font = 'bold 20px Arial'; ctx.textAlign = 'center';
     ctx.fillStyle = '#ff5252'; ctx.fillText('ЗАДЕРЖАНИЕ!', viewW / 2, viewH / 2 - 60);
     ctx.fillStyle = 'rgba(0,0,0,0.5)'; rr(ctx, viewW/2 - 110, viewH/2 - 52, 220, 14, 7); ctx.fill();
-    ctx.fillStyle = '#ff5252'; rr(ctx, viewW/2 - 110, viewH/2 - 52, 220 * clamp(bustedMeter / 2.2, 0, 1), 14, 7); ctx.fill();
+    ctx.fillStyle = '#ff5252'; rr(ctx, viewW/2 - 110, viewH/2 - 52, 220 * clamp(bustedMeter / BUST_TIME, 0, 1), 14, 7); ctx.fill();
     ctx.textAlign = 'left';
   }
+  const hurtK = 1 - (time - player.lastDmg) / 0.3;
+  if (hurtK > 0) { ctx.fillStyle = 'rgba(255,0,0,' + (0.18 * hurtK) + ')'; ctx.fillRect(0, 0, viewW, viewH); }
   if (player.health < 40) {
     const g = ctx.createRadialGradient(viewW/2, viewH/2, viewH * 0.3, viewW/2, viewH/2, viewH * 0.75);
     g.addColorStop(0, 'rgba(255,0,0,0)');
@@ -1674,34 +2072,57 @@ function drawHUD() {
   }
 }
 
-// ================= WASTED: кинематографичная смерть =================
-// 0.0с  — смерть: время замедляется, камера наезжает и слегка наклоняется
-// 0.1–1.7с — мир выцветает в серый, звуки мира глохнут; «минута молчания», тикают часы
-// 4.6с  — резкое покраснение + удар + надпись WASTED
-// 5.15с — мгновенно темно
-// 6.4с  — герой спокойно выходит из больницы
-function startDeath() {
+// ================= WASTED / BUSTED: кинематографичные сцены =================
+// 0.0с     — время замедляется, камера наезжает и слегка наклоняется
+// 0.1–1.7с — мир выцветает в серый, звуки глохнут; «минута молчания», тикают часы
+// 4.6с     — резкая вспышка цвета темы (WASTED — красный, BUSTED — синий) + надпись
+// 5.15с    — мгновенно темно
+// 6.4с     — герой спокойно выходит из больницы / полицейского участка
+const SCENE_THEME = {
+  wasted: { mul: '#ff1c1c', flash: '#ff2a2a', title: 'WASTED', dark: '#d32f2f', sub: 'ПОТРАЧЕНО', vig: '0,0,0' },
+  busted: { mul: '#2a62ff', flash: '#4d8dff', title: 'BUSTED', dark: '#2f6bff', sub: 'АРЕСТОВАН', vig: '0,8,40' },
+};
+function startDeath(kind) {
+  kind = kind || 'wasted';
   gameState = 'dying';
-  stats.deaths++;
+  if (kind === 'wasted') stats.deaths++; else stats.arrests++;
   if (player.state === 'driving' && player.car) {
     const c = player.car, sa = c.angle + Math.PI / 2;
     c.driver = null; player.car = null;
     player.x = clamp(c.x + Math.cos(sa) * (c.wid * 0.5 + 14), 16, WORLD - 16);
     player.y = clamp(c.y + Math.sin(sa) * (c.wid * 0.5 + 14), 16, WORLD - 16);
-    player.vx = c.vx * 0.6; player.vy = c.vy * 0.6;
+    if (kind === 'wasted') { player.vx = c.vx * 0.6; player.vy = c.vy * 0.6; }
+    else { player.vx = 0; player.vy = 0; player.angle = sa; c.vx *= 0.2; c.vy *= 0.2; }   // вытащили из машины
   }
-  const v = Math.hypot(player.vx, player.vy);
-  player.state = 'dead'; player.dead = true;
-  player.fallT = 0; player.bloodT = 0; player.pose = randi(0, 2);
-  player.fallAngle = (v > 25 ? Math.atan2(player.vy, player.vx) : player.angle + Math.PI) + rand(-0.4, 0.4);
   player.gunT = 0; player.punchT = 0;
+  if (kind === 'wasted') {
+    const v = Math.hypot(player.vx, player.vy);
+    player.state = 'dead'; player.dead = true;
+    player.fallT = 0; player.bloodT = 0; player.pose = randi(0, 2);
+    player.fallAngle = (v > 25 ? Math.atan2(player.vy, player.vx) : player.angle + Math.PI) + rand(-0.4, 0.4);
+  } else {
+    player.state = 'arrested'; player.handsUp = true;
+    player.vx = 0; player.vy = 0; player.animSpeed = 0;
+    // офицеры окружают: выходят из ближайшей патрульной машины или подбегают
+    let near = 0;
+    for (const p of peds) if (p.cop && p.state === 'cop' && dist2(p.x, p.y, player.x, player.y) < 220 * 220) near++;
+    if (near < 2) {
+      let car = null, bd = 160 * 160;
+      for (const c of cars) if (c.ai === 'cop' && dist2(c.x, c.y, player.x, player.y) < bd) { bd = dist2(c.x, c.y, player.x, player.y); car = c; }
+      if (car) deployOfficers(car, 2 - near);
+      else for (let i = near; i < 2; i++) {
+        const a = player.angle + Math.PI + (i ? 0.9 : -0.9);
+        const o = makeOfficer(player.x + Math.cos(a) * 90, player.y + Math.sin(a) * 90); collideBuildings(o, o.r);
+      }
+    }
+  }
   bustedMeter = 0; timeScale = 1;
   death = {
-    t: 0, nextTick: 0.9, tickHi: true, red: false,
+    kind, t: 0, nextTick: 0.9, tickHi: true, red: false,
     rot: (Math.random() < 0.5 ? -1 : 1) * 0.07,
     cx: cam.x + viewW / 2, cy: cam.y + viewH / 2,
   };
-  cam.shake = Math.max(cam.shake, 8);
+  cam.shake = Math.max(cam.shake, kind === 'wasted' ? 8 : 4);
   Snd.slowmo();
 }
 function updateWorld(dt) {
@@ -1711,7 +2132,7 @@ function updateWorld(dt) {
   updateParticles(dt);
   updateHydrants(dt);
   for (let i = floaters.length - 1; i >= 0; i--) { floaters[i].life += dt; if (floaters[i].life > floaters[i].maxLife) floaters.splice(i, 1); }
-  for (let i = pendingBooms.length - 1; i >= 0; i--) { pendingBooms[i].t -= dt; if (pendingBooms[i].t <= 0) { explode(pendingBooms[i].x, pendingBooms[i].y); pendingBooms.splice(i, 1); } }
+  for (let i = pendingBooms.length - 1; i >= 0; i--) { pendingBooms[i].t -= dt; if (pendingBooms[i].t <= 0) { explode(pendingBooms[i].x, pendingBooms[i].y, 90, pendingBooms[i].byPlayer); pendingBooms.splice(i, 1); } }
 }
 function updateDying(dt) {
   const d = death;
@@ -1720,15 +2141,19 @@ function updateDying(dt) {
   if (d.t > 0.1) timeScale = lerp(timeScale, 0.1, 1 - Math.exp(-dt * 3.2));
   const sdt = dt * timeScale;
   time += sdt;
-  // тело героя скользит и падает (в слоу-мо)
-  player.x += player.vx * sdt; player.y += player.vy * sdt;
-  player.vx *= Math.exp(-3 * sdt); player.vy *= Math.exp(-3 * sdt);
-  player.x = clamp(player.x, 16, WORLD - 16); player.y = clamp(player.y, 16, WORLD - 16);
-  collideBuildings(player, 8);
-  player.fallT += sdt * 0.7;
-  player.bloodT += dt * 0.55;
+  if (d.kind === 'wasted') {
+    // тело героя скользит и падает (в слоу-мо)
+    player.x += player.vx * sdt; player.y += player.vy * sdt;
+    player.vx *= Math.exp(-3 * sdt); player.vy *= Math.exp(-3 * sdt);
+    player.x = clamp(player.x, 16, WORLD - 16); player.y = clamp(player.y, 16, WORLD - 16);
+    collideBuildings(player, 8);
+    player.fallT += sdt * 0.7;
+    player.bloodT += dt * 0.55;
+  } else {
+    player.animSpeed = 0;
+  }
   updateWorld(sdt);
-  // камера: плавный наезд на тело и лёгкий наклон
+  // камера: плавный наезд и лёгкий наклон
   const k = easeIO(clamp(d.t / 3.4, 0, 1));
   d.cx = lerp(d.cx, player.x, 1 - Math.exp(-dt * 2.6));
   d.cy = lerp(d.cy, player.y, 1 - Math.exp(-dt * 2.6));
@@ -1739,70 +2164,77 @@ function updateDying(dt) {
   // мир глохнет, остаются только часы
   Snd.muffle(clamp(d.t / 0.9, 0, 1));
   if (!d.red && d.t >= d.nextTick) { Snd.tick(d.tickHi); d.tickHi = !d.tickHi; d.nextTick += 0.62; }
-  if (!d.red && d.t >= D_RED) { d.red = true; Snd.wastedHit(); cam.shake = 12; }
-  if (d.t >= D_RESPAWN) doRespawn();
+  if (!d.red && d.t >= D_RED) { d.red = true; if (d.kind === 'wasted') Snd.wastedHit(); else Snd.bustedHit(); cam.shake = 12; }
+  if (d.t >= D_RESPAWN) doRespawn(d.kind);
 }
-function doRespawn() {
-  const h = hospital;
-  const fee = Math.min(money, Math.max(250, Math.round(money * 0.1)));
+function doRespawn(kind) {
+  const h = kind === 'busted' ? station : hospital, dir = h.outDir;
+  const fee = kind === 'busted'
+    ? Math.min(money, Math.max(500, Math.round(money * 0.2)))
+    : Math.min(money, Math.max(250, Math.round(money * 0.1)));
   money -= fee;
   death = null; timeScale = 1;
-  // полиция теряет след, у входа в больницу чисто
-  cars = cars.filter(c => c.ai !== 'cop' && (c.ambulance || dist2(c.x, c.y, h.doorX, h.doorY + 40) > 150 * 150));
-  peds = peds.filter(q => dist2(q.x, q.y, h.doorX, h.doorY + 40) > 120 * 120);
+  // полиция теряет след, у входа чисто
+  const ex = h.doorX, ey = h.doorY + 40 * dir;
+  cars = cars.filter(c => c.ai !== 'cop' && (c.ambulance || c.stationCar || dist2(c.x, c.y, ex, ey) > 150 * 150));
+  peds = peds.filter(q => !q.cop && dist2(q.x, q.y, ex, ey) > 120 * 120);
+  roadblocks = []; roadblockCd = 8;
   bullets = []; pendingBooms = []; floaters = [];
   wanted = 0; crimeCd = 0; decayT = 0; bustedMeter = 0; copSpawnT = 0;
   combo = { count: 0, timer: 0, mult: 1 };
+  const ang = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
   Object.assign(player, {
-    state: 'foot', dead: false, car: null, health: 100, lastDmg: -99, vx: 0, vy: 0,
-    x: h.doorX, y: h.doorY - 14, angle: Math.PI / 2, moveAng: Math.PI / 2,
+    state: 'foot', dead: false, handsUp: false, car: null, health: 100, lastDmg: -99, vx: 0, vy: 0,
+    x: h.doorX, y: h.doorY - 14 * dir, angle: ang, moveAng: ang,
     walkPhase: 0, animSpeed: 0, gunT: 0, punchT: 0, fallT: 0,
   });
-  respawn = { t: 0, fee, chimed: false, opened: false, closed: false };
+  respawn = { kind, place: h, dir, baseAng: ang, t: 0, fee, chimed: false, opened: false, closed: false };
   gameState = 'respawn';
   cam.zoom = 1.4; cam.rot = 0; cam.shake = 0;
-  cam.x = h.doorX - viewW / 2; cam.y = h.doorY + 24 - viewH / 2;
+  cam.x = h.doorX - viewW / 2; cam.y = h.doorY + 24 * dir - viewH / 2;
 }
 function updateRespawn(dt) {
-  const r = respawn, h = hospital;
+  const r = respawn, h = r.place;
   r.t += dt; time += dt;
   Snd.muffle(clamp(1 - r.t / 1.4, 0, 1));
   updateWorld(dt);
   // автоматические двери
-  if (r.t > 0.35 && !r.chimed) { r.chimed = true; Snd.chime(); }
+  if (r.t > 0.35 && !r.chimed) { r.chimed = true; if (r.kind === 'busted') Snd.radio(); else Snd.chime(); }
   if (r.t > 0.9 && !r.opened) { r.opened = true; Snd.doorWhoosh(); }
   if (r.t > 3.9 && !r.closed) { r.closed = true; Snd.doorWhoosh(); }
   h.door = r.t < 0.9 ? 0 : r.t < 3.9 ? Math.min(1, (r.t - 0.9) / 0.35) : Math.max(0, 1 - (r.t - 3.9) / 0.4);
   // спокойная походка наружу
   if (r.t > 1.2 && r.t < 3.4) {
     const sp = 34;
-    player.y += sp * dt;
+    player.y += sp * dt * r.dir;
     player.animSpeed = lerp(player.animSpeed, sp / 60, 1 - Math.exp(-dt * 6));
     player.walkPhase += dt * sp * 0.13;
-    player.angle = Math.PI / 2; player.moveAng = Math.PI / 2;
+    player.angle = r.baseAng; player.moveAng = r.baseAng;
   } else if (r.t >= 3.4) {
     player.animSpeed = lerp(player.animSpeed, 0, 1 - Math.exp(-dt * 8));
     // осматривается по сторонам
     const lt = r.t - 3.5;
-    if (lt > 0 && lt < 1.3) player.angle = Math.PI / 2 + Math.sin(lt * 4.8) * 0.55 * (1 - lt / 1.3);
+    if (lt > 0 && lt < 1.3) player.angle = r.baseAng + Math.sin(lt * 4.8) * 0.55 * (1 - lt / 1.3);
   }
   // камера: отъезд от крупного плана к обычному виду
   const k = easeIO(clamp((r.t - 0.4) / 4.4, 0, 1));
   cam.zoom = lerp(1.4, 1, k);
   cam.x = lerp(cam.x, player.x - viewW / 2, 1 - Math.exp(-dt * 3));
-  cam.y = lerp(cam.y, player.y + 10 - viewH / 2, 1 - Math.exp(-dt * 3));
+  cam.y = lerp(cam.y, player.y + 10 * r.dir - viewH / 2, 1 - Math.exp(-dt * 3));
   if (r.t >= 5) {
     gameState = 'playing'; respawn = null; cam.zoom = 1; h.door = 0;
     Snd.muffle(0);
-    toast(r.fee > 0 ? 'Счёт за лечение: −$' + r.fee.toLocaleString('ru-RU') : 'Тебя подлатали бесплатно');
+    const f = '$' + r.fee.toLocaleString('ru-RU');
+    if (r.kind === 'busted') toast(r.fee > 0 ? 'Штраф за арест: −' + f : 'Отпустили под залог');
+    else toast(r.fee > 0 ? 'Счёт за лечение: −' + f : 'Тебя подлатали бесплатно');
     hintT = 0;
   }
 }
-// экранные эффекты сцен: серость, красная вспышка, тьма, надпись, кинорамка
+// экранные эффекты сцен: серость, вспышка цвета темы, тьма, надпись, кинорамка
 function drawCinematic() {
   let cine = 0;
   if (gameState === 'dying' && death) {
-    const d = death;
+    const d = death, th = SCENE_THEME[d.kind];
     cine = clamp(d.t / 0.7, 0, 1);
     const g = clamp((d.t - 0.1) / (D_GRAY - 0.1), 0, 1);
     if (g > 0 && d.t < D_BLACK) {
@@ -1813,15 +2245,23 @@ function drawCinematic() {
       ctx.fillStyle = '#9a9a9a'; ctx.fillRect(0, 0, viewW, viewH);
       ctx.restore();
       const vg = ctx.createRadialGradient(viewW / 2, viewH / 2, viewH * 0.2, viewW / 2, viewH / 2, viewH * 0.85);
-      vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,' + (0.65 * g) + ')');
+      vg.addColorStop(0, 'rgba(' + th.vig + ',0)'); vg.addColorStop(1, 'rgba(' + th.vig + ',' + (0.65 * g) + ')');
       ctx.fillStyle = vg; ctx.fillRect(0, 0, viewW, viewH);
+      // арест: по краям экрана еле заметно переливаются отсветы мигалок
+      if (d.kind === 'busted' && !d.red) {
+        const ph = Math.floor(time * 40) % 2, side = ph ? 0 : viewW;
+        const lg = ctx.createRadialGradient(side, viewH / 2, 0, side, viewH / 2, viewW * 0.45);
+        lg.addColorStop(0, ph ? 'rgba(60,110,255,' + (0.22 * g) + ')' : 'rgba(255,60,60,' + (0.12 * g) + ')');
+        lg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = lg; ctx.fillRect(0, 0, viewW, viewH);
+      }
     }
     if (d.t >= D_RED && d.t < D_BLACK) {
       ctx.save();
-      ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#ff1c1c'; ctx.fillRect(0, 0, viewW, viewH);
+      ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = th.mul; ctx.fillRect(0, 0, viewW, viewH);
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = (1 - clamp((d.t - D_RED) / 0.22, 0, 1)) * 0.75;
-      ctx.fillStyle = '#ff2a2a'; ctx.fillRect(0, 0, viewW, viewH);
+      ctx.fillStyle = th.flash; ctx.fillRect(0, 0, viewW, viewH);
       ctx.restore();
     }
     if (d.t >= D_BLACK) { ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, viewW, viewH); }
@@ -1836,10 +2276,10 @@ function drawCinematic() {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.font = '900 ' + fs + 'px "Arial Black", Impact, Arial';
       ctx.lineJoin = 'round'; ctx.lineWidth = fs * 0.09; ctx.strokeStyle = '#000000';
-      ctx.strokeText('WASTED', 0, 0);
-      ctx.fillStyle = d.t < D_BLACK ? '#ffffff' : '#d32f2f'; ctx.fillText('WASTED', 0, 0);
+      ctx.strokeText(th.title, 0, 0);
+      ctx.fillStyle = d.t < D_BLACK ? '#ffffff' : th.dark; ctx.fillText(th.title, 0, 0);
       ctx.font = 'bold ' + Math.round(fs * 0.2) + 'px Arial';
-      ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillText('ПОТРАЧЕНО', 0, fs * 0.62);
+      ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillText(th.sub, 0, fs * 0.62);
       ctx.restore();
       ctx.textBaseline = 'alphabetic';
     }
@@ -1854,12 +2294,13 @@ function drawCinematic() {
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, viewW, bh); ctx.fillRect(0, viewH - bh, viewW, bh);
     if (gameState === 'respawn' && respawn) {
-      const r = respawn, a = clamp((r.t - 1.0) / 0.5, 0, 1) * cine;
+      const r = respawn, a = clamp((r.t - 1.0) / 0.5, 0, 1) * cine, busted = r.kind === 'busted';
+      const f = '$' + r.fee.toLocaleString('ru-RU');
       ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff';
       ctx.font = 'bold ' + Math.max(13, Math.round(bh * 0.28)) + 'px Arial';
-      ctx.fillText('Городская больница Downtown', viewW / 2, viewH - bh * 0.55);
-      ctx.font = Math.max(11, Math.round(bh * 0.2)) + 'px Arial'; ctx.fillStyle = '#ff8a80';
-      ctx.fillText(r.fee > 0 ? 'Счёт за лечение: −$' + r.fee.toLocaleString('ru-RU') : 'Лечение за счёт города', viewW / 2, viewH - bh * 0.2);
+      ctx.fillText(busted ? 'Полицейский участок Downtown' : 'Городская больница Downtown', viewW / 2, viewH - bh * 0.55);
+      ctx.font = Math.max(11, Math.round(bh * 0.2)) + 'px Arial'; ctx.fillStyle = busted ? '#82b1ff' : '#ff8a80';
+      ctx.fillText(busted ? (r.fee > 0 ? 'Штраф за арест: −' + f : 'Отпущен под залог') : (r.fee > 0 ? 'Счёт за лечение: −' + f : 'Лечение за счёт города'), viewW / 2, viewH - bh * 0.2);
       ctx.globalAlpha = 1;
     }
   }
@@ -1875,18 +2316,7 @@ function toast(msg) {
 }
 function gameOver(kind) {
   if (gameState !== 'playing') return;
-  if (kind === 'wasted') { startDeath(); return; }
-  gameState = kind;
-  const t = document.getElementById('endTitle');
-  t.textContent = kind === 'wasted' ? 'WASTED' : 'BUSTED';
-  t.style.color = kind === 'wasted' ? '#ff5252' : '#40c4ff';
-  document.getElementById('endStats').innerHTML =
-    'Заработано: <span>$' + money.toLocaleString('ru-RU') + '</span><br>' +
-    'Машин уничтожено: <span>' + stats.carsDestroyed + '</span> • Пешеходов сбито: <span>' + stats.pedsHit + '</span><br>' +
-    'Разрушено объектов: <span>' + stats.propsDestroyed + '</span> • Смертей: <span>' + stats.deaths + '</span><br>' +
-    'Время: <span>' + Math.floor(playTime) + ' сек</span>';
-  document.getElementById('endScreen').classList.remove('hidden');
-  Snd.tone(kind === 'wasted' ? 160 : 300, 0.8, 'sawtooth', 0.15, 60);
+  startDeath(kind);   // WASTED и BUSTED — кинематографичные сцены с возрождением
 }
 function startGame() {
   Snd.init(); Snd.click();
@@ -1912,7 +2342,8 @@ function initGame() {
   combo = { count: 0, timer: 0, mult: 1 };
   playTime = 0;
   milestonesHit = new Set();
-  stats = { earned: 0, carsDestroyed: 0, pedsHit: 0, propsDestroyed: 0, deaths: 0 };
+  stats = { earned: 0, carsDestroyed: 0, pedsHit: 0, propsDestroyed: 0, deaths: 0, arrests: 0 };
+  roadblockCd = 6;
   death = null; respawn = null; timeScale = 1;
   cam.x = player.x - viewW / 2; cam.y = player.y - viewH / 2; cam.shake = 0; cam.zoom = 1; cam.rot = 0;
   Snd.muffle(0);
@@ -1944,7 +2375,7 @@ function update(dt) {
   updateParticles(dt);
   updateHydrants(dt);
   for (let i = floaters.length - 1; i >= 0; i--) { floaters[i].life += dt; if (floaters[i].life > floaters[i].maxLife) floaters.splice(i, 1); }
-  for (let i = pendingBooms.length - 1; i >= 0; i--) { pendingBooms[i].t -= dt; if (pendingBooms[i].t <= 0) { explode(pendingBooms[i].x, pendingBooms[i].y); pendingBooms.splice(i, 1); } }
+  for (let i = pendingBooms.length - 1; i >= 0; i--) { pendingBooms[i].t -= dt; if (pendingBooms[i].t <= 0) { explode(pendingBooms[i].x, pendingBooms[i].y, 90, pendingBooms[i].byPlayer); pendingBooms.splice(i, 1); } }
   if (combo.timer > 0) { combo.timer -= dt; if (combo.timer <= 0) { combo.count = 0; combo.mult = 1; } }
   updateCamera(dt);
   Snd.sirenLevel = wanted > 0 ? clamp(1 - nearestCopDist() / 800, 0, 1) : 0;
