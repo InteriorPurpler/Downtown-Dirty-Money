@@ -86,18 +86,22 @@ const Snd = {
       const AC = window.AudioContext || window.webkitAudioContext;
       this.ctx = new AC();
       this.master = this.ctx.createGain(); this.master.gain.value = 0.5; this.master.connect(this.ctx.destination);
+      // шина эффектов: всё «мирское» идёт через неё, чтобы глушить мир в сцене смерти
+      this.sfxFilter = this.ctx.createBiquadFilter(); this.sfxFilter.type = 'lowpass'; this.sfxFilter.frequency.value = 18000;
+      this.sfx = this.ctx.createGain(); this.sfx.gain.value = 1;
+      this.sfxFilter.connect(this.sfx); this.sfx.connect(this.master);
       this.engineOsc = this.ctx.createOscillator(); this.engineOsc.type = 'sawtooth'; this.engineOsc.frequency.value = 55;
       const ef = this.ctx.createBiquadFilter(); ef.type = 'lowpass'; ef.frequency.value = 420;
       this.engineGain = this.ctx.createGain(); this.engineGain.gain.value = 0;
-      this.engineOsc.connect(ef); ef.connect(this.engineGain); this.engineGain.connect(this.master);
+      this.engineOsc.connect(ef); ef.connect(this.engineGain); this.engineGain.connect(this.sfxFilter);
       this.engineOsc.start();
       const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuffer(); src.loop = true;
       const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 2;
       this.skidGain = this.ctx.createGain(); this.skidGain.gain.value = 0;
-      src.connect(bp); bp.connect(this.skidGain); this.skidGain.connect(this.master); src.start();
+      src.connect(bp); bp.connect(this.skidGain); this.skidGain.connect(this.sfxFilter); src.start();
       this.sirenOsc = this.ctx.createOscillator(); this.sirenOsc.type = 'triangle'; this.sirenOsc.frequency.value = 700;
       this.sirenGain = this.ctx.createGain(); this.sirenGain.gain.value = 0;
-      this.sirenOsc.connect(this.sirenGain); this.sirenGain.connect(this.master); this.sirenOsc.start();
+      this.sirenOsc.connect(this.sirenGain); this.sirenGain.connect(this.sfxFilter); this.sirenOsc.start();
     } catch (e) { /* без звука */ }
   },
   noiseBuffer() {
@@ -107,16 +111,16 @@ const Snd = {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this._nb = b; return b;
   },
-  tone(freq, dur, type, vol, slideTo) {
+  tone(freq, dur, type, vol, slideTo, dry) {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime;
     const o = this.ctx.createOscillator(), g = this.ctx.createGain();
     o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
     if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur);
     g.gain.setValueAtTime(vol || 0.1, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g); g.connect(dry ? this.master : this.sfxFilter); o.start(t); o.stop(t + dur + 0.02);
   },
-  noise(dur, vol, freq, type) {
+  noise(dur, vol, freq, type, dry) {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime;
     const s = this.ctx.createBufferSource(); s.buffer = this.noiseBuffer();
@@ -124,7 +128,7 @@ const Snd = {
     f.frequency.setValueAtTime(freq || 800, t);
     f.frequency.exponentialRampToValueAtTime(60, t + dur);
     const g = this.ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    s.connect(f); f.connect(g); g.connect(this.master); s.start(t); s.stop(t + dur + 0.02);
+    s.connect(f); f.connect(g); g.connect(dry ? this.master : this.sfxFilter); s.start(t); s.stop(t + dur + 0.02);
   },
   crash(v) { this.noise(0.25, clamp(v, 0.05, 0.4), 1200); this.tone(90, 0.2, 'sine', 0.25, 40); },
   explosion() { this.noise(0.7, 0.5, 900); this.tone(120, 0.6, 'sine', 0.4, 28); },
@@ -134,6 +138,28 @@ const Snd = {
   scream() { this.tone(rand(700, 950), 0.22, 'square', 0.05, 350); },
   thud() { this.tone(100, 0.15, 'sine', 0.25, 50); this.noise(0.1, 0.15, 500); },
   click() { this.tone(600, 0.06, 'square', 0.08, 900); },
+  // приглушение мира: 0 — обычный звук, 1 — глухая «вата»
+  muffle(k) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.sfxFilter.frequency.setTargetAtTime(lerp(18000, 260, k), t, 0.12);
+    this.sfx.gain.setTargetAtTime(lerp(1, 0.18, k), t, 0.12);
+  },
+  // часы: «тик» и «так» — сухие, мимо фильтра
+  tick(hi) {
+    this.noise(0.035, 0.32, hi ? 5200 : 3600, 'highpass', true);
+    this.tone(hi ? 2600 : 1900, 0.045, 'sine', 0.13, null, true);
+    this.tone(hi ? 1300 : 950, 0.07, 'triangle', 0.05, null, true);
+  },
+  slowmo() { this.tone(420, 1.2, 'sine', 0.14, 45, true); this.noise(1.0, 0.12, 1400, 'lowpass', true); },
+  wastedHit() {
+    this.tone(64, 1.6, 'sine', 0.55, 28, true);
+    this.tone(180, 0.9, 'sawtooth', 0.14, 50, true);
+    this.noise(1.1, 0.4, 500, 'lowpass', true);
+    this.noise(0.15, 0.3, 6000, 'highpass', true);
+  },
+  doorWhoosh() { this.noise(0.45, 0.12, 2500, 'bandpass'); },
+  chime() { this.tone(659, 0.6, 'sine', 0.08, null, true); setTimeout(() => this.tone(523, 0.9, 'sine', 0.08, null, true), 380); },
   update(dt, engineLevel, skidLevel, sirenLevel) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
@@ -207,7 +233,11 @@ let viewW = 0, viewH = 0, dpr = 1;
 let gameState = 'menu';
 let buildings = [], props = [], cars = [], peds = [], particles = [], pickups = [], bullets = [], floaters = [], pendingBooms = [], hydrants = [];
 let player = null;
-let cam = { x: 0, y: 0, shake: 0 };
+let cam = { x: 0, y: 0, shake: 0, zoom: 1, rot: 0 };
+// кинематографичная смерть и возрождение
+let death = null, respawn = null, hospital = null, timeScale = 1;
+const D_GRAY = 1.7, D_RED = 4.6, D_BLACK = 5.15, D_RESPAWN = 6.4;
+const easeIO = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 let money = 0, wanted = 0, crimeCd = 0, decayT = 0, bustedMeter = 0, copSpawnT = 0;
 let combo = { count: 0, timer: 0, mult: 1 };
 let time = 0, playTime = 0, hintT = 0;
@@ -228,8 +258,19 @@ function addProp(type, x, y) {
 }
 function genWorld() {
   buildings = []; props = []; cars = []; peds = []; particles = []; pickups = []; bullets = []; floaters = []; pendingBooms = []; hydrants = [];
+  hospital = null;
   for (let i = 0; i < CELLS; i++) for (let j = 0; j < CELLS; j++) {
     const bx = i * PITCH + ROAD / 2, by = j * PITCH + ROAD / 2;
+    if (i === 4 && j === 3) {
+      // Больница: вход снизу, перед ним площадка до дороги
+      const h = { x: bx + 20, y: by + 22, w: BLOCK - 40, h: BLOCK - 22 - 72, color: '#eef1f4', details: [], hospital: true };
+      h.doorX = h.x + h.w / 2; h.doorY = h.y + h.h; h.blockBottom = by + BLOCK; h.door = 0;
+      buildings.push(h); hospital = h;
+      addProp('tree', h.doorX - 80, h.doorY + 30); addProp('tree', h.doorX + 80, h.doorY + 30);
+      addProp('bench', h.doorX - 50, h.doorY + 22); addProp('bench', h.doorX + 50, h.doorY + 22);
+      addProp('lamp', h.doorX - 30, by + BLOCK - 10); addProp('lamp', h.doorX + 30, by + BLOCK - 10);
+      continue;
+    }
     const isLot = Math.random() < 0.16;
     if (!isLot) {
       const b = { x: bx + 30, y: by + 30, w: BLOCK - 60, h: BLOCK - 60, color: choice(BLD_COLORS), details: [] };
@@ -260,6 +301,11 @@ function genWorld() {
     if (vert) { x = roadIdx * PITCH + laneOff; y = along; ang = Math.random() < 0.5 ? Math.PI / 2 : -Math.PI / 2; }
     else { x = along; y = roadIdx * PITCH + laneOff; ang = Math.random() < 0.5 ? 0 : Math.PI; }
     cars.push(makeCar(x, y, ang, choice(['sedan','sedan','van','sport','taxi'])));
+  }
+  if (hospital) {
+    // припаркованная скорая — её тоже можно угнать
+    const amb = makeCar(hospital.doorX + 75, hospital.blockBottom + 15, 0, 'van', '#ffffff');
+    amb.ambulance = true; cars.push(amb);
   }
   for (let k = 0; k < 9; k++) spawnTraffic(true);
   for (let k = 0; k < 40; k++) spawnPed(rand(WORLD/2 - 700, WORLD/2 + 700), rand(WORLD/2 - 700, WORLD/2 + 700));
@@ -296,6 +342,16 @@ function renderGround() {
       g.beginPath(); g.moveTo(0, i * PITCH + off); g.lineTo(WORLD, i * PITCH + off); g.stroke();
     }
   }
+  if (hospital) {
+    const h = hospital, top = h.doorY, bot = h.blockBottom;
+    g.fillStyle = '#d5d9de'; g.fillRect(h.doorX - 38, top, 76, bot - top);
+    g.strokeStyle = 'rgba(0,0,0,0.08)'; g.lineWidth = 1;
+    for (let y = top; y < bot; y += 12) { g.beginPath(); g.moveTo(h.doorX - 38, y); g.lineTo(h.doorX + 38, y); g.stroke(); }
+    for (let x = h.doorX - 38; x <= h.doorX + 38; x += 19) { g.beginPath(); g.moveTo(x, top); g.lineTo(x, bot); g.stroke(); }
+    g.fillStyle = 'rgba(229,57,53,0.85)'; g.fillRect(h.doorX - 5, top + 24, 10, 26); g.fillRect(h.doorX - 13, top + 32, 26, 10);
+    g.strokeStyle = 'rgba(245,215,110,0.7)'; g.lineWidth = 3; g.setLineDash([10, 8]);
+    g.strokeRect(h.doorX + 42, bot + 2, 66, 26); g.setLineDash([]);
+  }
   g.fillStyle = 'rgba(255,255,255,0.5)';
   for (let i = 0; i <= CELLS; i++) for (let j = 0; j <= CELLS; j++) {
     const cx = i * PITCH, cy = j * PITCH;
@@ -323,7 +379,8 @@ function makeCar(x, y, angle, type, color) {
 function makePlayer() {
   return {
     x: WORLD/2, y: WORLD/2, vx: 0, vy: 0, angle: -Math.PI/2, r: 12,
-    walkPhase: 0, animSpeed: 0, state: 'foot', car: null,
+    walkPhase: 0, animSpeed: 0, state: 'foot', car: null, moveAng: -Math.PI/2,
+    dead: false, fallT: 0, fallAngle: 0, pose: 0, bloodT: 0,
     health: 100, lastDmg: -99, punchT: 0, punchCd: 0, shootCd: 0, gunT: 0,
     skin: '#f1c27d', shirt: '#8e44ad', pants: '#2c3e50', hair: '#f1c40f', cap: true,
   };
@@ -334,7 +391,7 @@ function makePed(x, y) {
     x, y, vx: 0, vy: 0, angle: rand(0, TAU), r: 11,
     walkPhase: rand(0, TAU), animSpeed: 0,
     state: 'walk', target: null, stateT: 0, threatX: 0, threatY: 0,
-    downT: 0, dead: false, fallAngle: 0, bubble: null, bubbleT: 0,
+    downT: 0, dead: false, fallAngle: 0, fallT: 0, getUpAt: 3, pose: 0, bloodT: 0, moveAng: 0, bubble: null, bubbleT: 0,
     skin: choice(SKINS), shirt: c.shirt, pants: c.pants, hair: choice(HAIRS), cap: Math.random() < 0.25,
     speed: rand(38, 58), panicSpeed: rand(125, 165), chatterT: rand(4, 20),
   };
@@ -430,7 +487,14 @@ function damageCar(c, dmg) {
   c.hp -= dmg;
   if (c.hp <= 0) {
     c.hp = 0; c.wrecked = true;
-    if (c.driver === player) { c.driver = null; player.car = null; player.state = 'foot'; damagePlayer(55); }
+    if (c.driver === player) {
+      c.driver = null; player.car = null; player.state = 'foot';
+      const side = Math.random() < 0.5 ? -1 : 1, sa = c.angle + side * Math.PI / 2;
+      player.x = clamp(c.x + Math.cos(sa) * (c.wid * 0.5 + 14), 16, WORLD - 16);
+      player.y = clamp(c.y + Math.sin(sa) * (c.wid * 0.5 + 14), 16, WORLD - 16);
+      player.vx = c.vx * 0.5 + Math.cos(sa) * 140; player.vy = c.vy * 0.5 + Math.sin(sa) * 140;
+      damagePlayer(55);
+    }
     c.ai = null;
     stats.carsDestroyed++;
     pendingBooms.push({ x: c.x, y: c.y, t: rand(0.05, 0.3) });
@@ -468,12 +532,17 @@ function explode(x, y, radius) {
   if (pd < 700) { addCombo(); if (nearestCopDist() < 700) addCrime(1); }
 }
 function knockPed(p, vx, vy, byExplosion) {
-  if (p.state === 'downed') { p.downT = Math.max(p.downT, 2); return; }
+  if (p.state === 'downed') {
+    p.vx += vx * 0.5; p.vy += vy * 0.5;
+    if (!p.dead && (Math.hypot(vx, vy) > 250 || byExplosion)) p.dead = true;
+    p.downT = Math.min(p.downT, 0.5);
+    return;
+  }
   p.state = 'downed';
   p.vx = vx; p.vy = vy;
-  p.downT = 0;
+  p.downT = 0; p.fallT = 0; p.bloodT = 0; p.getUpAt = rand(2.6, 4.2); p.pose = randi(0, 2);
   p.dead = Math.hypot(vx, vy) > 330 || byExplosion;
-  p.fallAngle = rand(0, TAU);
+  p.fallAngle = Math.atan2(vy, vx) + rand(-0.6, 0.6);
   if (Math.random() < 0.75) spawnMoney(p.x, p.y, randi(40, 160));
   if (Math.random() < 0.5) pedSay(p, choice(['ААА!', 'Ой!', 'Мама!', 'Помогите!', 'О нет!']));
   Snd.scream();
@@ -986,6 +1055,7 @@ function updatePlayer(dt) {
   const mwx = cam.x + mouse.x, mwy = cam.y + mouse.y;
   if (!isTouch) player.angle = Math.atan2(mwy - player.y, mwx - player.x);
   else if (sp > 20) player.angle = Math.atan2(player.vy, player.vx);
+  if (sp > 12) player.moveAng = Math.atan2(player.vy, player.vx);
   player.animSpeed = clamp(sp / 70, 0, 1.8);
   player.walkPhase += dt * sp * 0.115;
   player.punchCd -= dt; player.shootCd -= dt; player.gunT -= dt; player.punchT -= dt;
@@ -1002,7 +1072,8 @@ function updatePed(p, dt) {
     p.vx *= Math.exp(-4 * dt); p.vy *= Math.exp(-4 * dt);
     p.animSpeed = 0;
     collideBuildings(p, p.r);
-    if (!p.dead) { p.downT += dt; if (p.downT > rand(2.5, 4)) { p.state = 'walk'; p.target = randomSidewalkPoint(p.x, p.y, 80, 400); } }
+    p.fallT += dt; p.bloodT += dt;
+    if (!p.dead) { p.downT += dt; if (p.downT > p.getUpAt) { p.state = 'walk'; p.target = randomSidewalkPoint(p.x, p.y, 80, 400); } }
     return;
   }
   let tx, ty, sp;
@@ -1020,6 +1091,7 @@ function updatePed(p, dt) {
   }
   const a = Math.atan2(ty - p.y, tx - p.x);
   p.angle = lerpAngle(p.angle, a, dt * 8);
+  p.moveAng = a;
   p.x += Math.cos(a) * sp * dt; p.y += Math.sin(a) * sp * dt;
   p.animSpeed = clamp(sp / 60, 0, 1.6);
   p.walkPhase += dt * sp * 0.115;
@@ -1125,8 +1197,41 @@ function drawProps() {
     ctx.restore();
   }
 }
+function drawHospital(b) {
+  const near = gameState === 'playing' && player && Math.abs(player.x - (b.x + b.w/2)) < b.w/2 + 10 && Math.abs(player.y - (b.y + b.h/2)) < b.h/2 + 10;
+  ctx.globalAlpha = near ? 0.35 : 1;
+  ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(b.x + 7, b.y + 9, b.w, b.h);
+  ctx.fillStyle = b.color; ctx.fillRect(b.x, b.y, b.w, b.h);
+  ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(b.x, b.y + b.h - 8, b.w, 8); ctx.fillRect(b.x + b.w - 8, b.y, 8, b.h);
+  ctx.strokeStyle = 'rgba(0,0,0,0.12)'; ctx.lineWidth = 4; ctx.strokeRect(b.x + 9, b.y + 9, b.w - 18, b.h - 18);
+  // вертолётная площадка
+  const hx = b.x + b.w * 0.3, hy = b.y + b.h * 0.47;
+  ctx.fillStyle = '#5d6d7e'; ctx.beginPath(); ctx.arc(hx, hy, 33, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#f5d76e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(hx, hy, 27, 0, TAU); ctx.stroke();
+  ctx.fillStyle = '#ffffff'; ctx.font = '900 30px Arial Black, Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('H', hx, hy + 1);
+  // красный крест
+  const cx = b.x + b.w * 0.72, cy = b.y + b.h * 0.47;
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(cx, cy, 30, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.1)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#e53935'; ctx.fillRect(cx - 8, cy - 23, 16, 46); ctx.fillRect(cx - 23, cy - 8, 46, 16);
+  // кондиционеры
+  ctx.fillStyle = '#b0bec5';
+  ctx.fillRect(b.x + 16, b.y + 14, 16, 12); ctx.fillRect(b.x + b.w - 34, b.y + 14, 16, 12);
+  // вывеска и раздвижные двери
+  ctx.fillStyle = '#c62828'; rr(ctx, b.doorX - 44, b.y + b.h - 26, 88, 15, 4); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10px Arial'; ctx.fillText('БОЛЬНИЦА', b.doorX, b.y + b.h - 18);
+  ctx.textBaseline = 'alphabetic';
+  const open = b.door || 0;
+  ctx.fillStyle = '#263238'; ctx.fillRect(b.doorX - 22, b.y + b.h - 6, 44, 6);
+  ctx.fillStyle = 'rgba(150,210,240,0.9)';
+  ctx.fillRect(b.doorX - 21 - open * 17, b.y + b.h - 5, 20, 4);
+  ctx.fillRect(b.doorX + 1 + open * 17, b.y + b.h - 5, 20, 4);
+  ctx.globalAlpha = 1;
+}
 function drawBuildings() {
   for (const b of buildings) {
+    if (b.hospital) { drawHospital(b); continue; }
     const near = player && Math.abs(player.x - (b.x + b.w/2)) < b.w/2 + 40 && Math.abs(player.y - (b.y + b.h/2)) < b.h/2 + 40;
     ctx.globalAlpha = near ? 0.3 : 1;
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
@@ -1183,7 +1288,13 @@ function drawCar(c) {
     ctx.fillStyle = '#111111'; ctx.fillRect(-c.len*0.24, -2, c.len*0.42, 4);
     ctx.fillStyle = '#f5d76e'; rr(ctx, -5, -4, 10, 8, 2); ctx.fill();
   }
-  if (c.type === 'van' && !c.wrecked) {
+  if (c.ambulance && !c.wrecked) {
+    ctx.fillStyle = '#e53935'; ctx.fillRect(-c.len/2 + 2, -c.wid/2, c.len - 4, 2.5); ctx.fillRect(-c.len/2 + 2, c.wid/2 - 2.5, c.len - 4, 2.5);
+    ctx.fillStyle = '#ffffff'; rr(ctx, -c.len*0.42, -c.wid*0.4, c.len*0.5, c.wid*0.8, 4); ctx.fill();
+    ctx.fillStyle = '#e53935'; ctx.fillRect(-c.len*0.17 - 2.5, -7, 5, 14); ctx.fillRect(-c.len*0.17 - 7, -2.5, 14, 5);
+    const ph = Math.floor(time * 4) % 2;
+    ctx.fillStyle = ph ? '#ff3b30' : '#ffffff'; ctx.fillRect(c.len*0.1, -c.wid*0.3, 3, c.wid*0.6);
+  } else if (c.type === 'van' && !c.wrecked) {
     ctx.fillStyle = 'rgba(255,255,255,0.18)'; rr(ctx, -c.len*0.42, -c.wid*0.4, c.len*0.5, c.wid*0.8, 4); ctx.fill();
   }
   if (!c.wrecked) {
@@ -1196,68 +1307,171 @@ function drawCar(c) {
   }
   ctx.restore();
 }
-// Процедурная анимация человека: ноги/руки качаются, тело покачивается
-function drawPersonBody(p) {
-  ctx.fillStyle = 'rgba(0,0,0,0.28)';
-  ctx.beginPath(); ctx.ellipse(p.x + 2, p.y + 9, 11, 6, 0, 0, TAU); ctx.fill();
-  ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.angle + Math.PI / 2);
-  const sp = clamp(p.animSpeed, 0, 1.6);
-  const swing = Math.sin(p.walkPhase) * (3 + sp * 5);
-  const bob = Math.abs(Math.sin(p.walkPhase)) * (0.5 + sp * 1.2);
-  const panic = p.state === 'flee';
-  ctx.strokeStyle = p.pants; ctx.lineWidth = 5; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-3.5, 1); ctx.lineTo(-3.5 + swing * 0.5, 10 + swing); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(3.5, 1); ctx.lineTo(3.5 - swing * 0.5, 10 - swing); ctx.stroke();
-  ctx.fillStyle = '#222222';
-  ctx.beginPath(); ctx.ellipse(-3.5 + swing * 0.5, 11 + swing, 3.2, 2.2, 0, 0, TAU); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(3.5 - swing * 0.5, 11 - swing, 3.2, 2.2, 0, 0, TAU); ctx.fill();
-  ctx.fillStyle = p.shirt;
-  rr(ctx, -7, -13 - bob, 14, 15, 5); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.18)'; rr(ctx, -7, -13 - bob, 14, 5, 4); ctx.fill();
-  ctx.strokeStyle = p.shirt; ctx.lineWidth = 4.5;
-  if (panic) {
-    const fl = Math.sin(time * 18 + p.walkPhase) * 3;
-    ctx.beginPath(); ctx.moveTo(-7, -11); ctx.lineTo(-12, -20 + fl); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(7, -11); ctx.lineTo(12, -20 - fl); ctx.stroke();
-  } else {
-    const asw = Math.sin(p.walkPhase + Math.PI) * (2.5 + sp * 4);
-    ctx.beginPath(); ctx.moveTo(-7, -11); ctx.lineTo(-8.5, -2 + asw); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(7, -11); ctx.lineTo(8.5, -2 - asw); ctx.stroke();
-  }
-  ctx.fillStyle = p.skin; ctx.beginPath(); ctx.arc(0, -18 - bob, 5.5, 0, TAU); ctx.fill();
+// ===== ЛЮДИ: вид строго сверху (как в GTA 2) =====
+// Видно макушку, плечи, руки по бокам и ступни, которые шагают вперёд-назад.
+// Ноги ориентированы по направлению движения, корпус — по направлению взгляда.
+const PERSON_SCALE = 1.2;
+function drawArm(p, side, hx, hy) {
+  const sx = 0.4, sy = side * 7.6;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = p.skin; ctx.lineWidth = 3.2;
+  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(hx, hy); ctx.stroke();
+  ctx.strokeStyle = p.shirt; ctx.lineWidth = 3.9;            // рукав футболки
+  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(lerp(sx, hx, 0.5), lerp(sy, hy, 0.5)); ctx.stroke();
+  ctx.fillStyle = p.skin; ctx.beginPath(); ctx.arc(hx, hy, 2.1, 0, TAU); ctx.fill();
+}
+function drawHead(p, hx) {
+  ctx.fillStyle = p.skin;
+  ctx.beginPath(); ctx.arc(hx - 0.6, -4.7, 1.4, 0, TAU); ctx.fill();   // уши
+  ctx.beginPath(); ctx.arc(hx - 0.6, 4.7, 1.4, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(hx, 0, 4.6, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.12)';                                   // нос
+  ctx.beginPath(); ctx.ellipse(hx + 4.6, 0, 1.3, 1.1, 0, 0, TAU); ctx.fill();
   if (p.cap) {
-    ctx.fillStyle = p.hair; ctx.beginPath(); ctx.arc(0, -19 - bob, 5.8, Math.PI, TAU); ctx.fill();
-    ctx.fillRect(-6.5, -20.5 - bob, 13, 2.5);
+    ctx.fillStyle = p.hair;
+    ctx.beginPath(); ctx.arc(hx - 0.4, 0, 4.8, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(hx + 4.3, 0, 2.7, 4.1, 0, 0, TAU); ctx.fill();   // козырёк
+    ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(hx + 4.3, 0, 1.6, 3.2, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.beginPath(); ctx.arc(hx - 1.8, -1.6, 1.8, 0, TAU); ctx.fill();
   } else {
-    ctx.fillStyle = p.hair; ctx.beginPath(); ctx.arc(0, -19.5 - bob, 5.4, Math.PI * 0.95, TAU * 1.02); ctx.fill();
+    ctx.fillStyle = p.hair;
+    ctx.beginPath(); ctx.arc(hx - 1.1, 0, 4.4, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.beginPath(); ctx.arc(hx - 2.4, -1.5, 1.9, 0, TAU); ctx.fill();
+  }
+}
+function drawPersonBody(p) {
+  const sp = clamp(p.animSpeed, 0, 1.8);
+  const ph = p.walkPhase, s = Math.sin(ph);
+  const moving = sp > 0.05;
+  const panic = p.state === 'flee';
+  const stride = moving ? s * (2.2 + sp * 3.6) : 0;
+  // подпрыгивание при шаге = чуть ближе к камере; в покое — дыхание
+  const bobK = 1 + (moving ? Math.abs(Math.cos(ph)) * sp * 0.04 : Math.sin(time * 2.4 + ph) * 0.012);
+  const lean = sp * 0.9;
+  const twist = s * 0.15 * Math.min(sp, 1.2);
+  let legRel = angDiff(p.moveAng !== undefined ? p.moveAng : p.angle, p.angle);
+  if (legRel > Math.PI / 2) legRel -= Math.PI; else if (legRel < -Math.PI / 2) legRel += Math.PI;
+
+  ctx.fillStyle = 'rgba(0,0,0,0.2)';
+  ctx.beginPath(); ctx.ellipse(p.x + 3.5, p.y + 4.5, 8.5, 9.5, p.angle, 0, TAU); ctx.fill();
+  ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.angle); ctx.scale(bobK * PERSON_SCALE, bobK * PERSON_SCALE);
+
+  // ноги и обувь
+  ctx.save(); ctx.rotate(moving ? legRel : 0);
+  ctx.lineCap = 'round';
+  for (const side of [-1, 1]) {
+    const fx = side < 0 ? stride : -stride;
+    ctx.strokeStyle = p.pants; ctx.lineWidth = 4.4;
+    ctx.beginPath(); ctx.moveTo(-0.5, side * 3.1); ctx.lineTo(fx, side * 3.4); ctx.stroke();
+    ctx.fillStyle = '#1e1e1e';
+    ctx.beginPath(); ctx.ellipse(fx + 1.3, side * 3.4, 3.3, 2.1, 0, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+
+  // руки (за корпусом) — качаются противофазно ногам, плечи чуть поворачиваются
+  ctx.save(); ctx.rotate(-twist);
+  const armSw = -stride * 1.05;
+  const gun = p.gunT > 0, punch = p.punchT > 0;
+  if (!panic) {
+    if (gun) { drawArm(p, -1, 9.5, 0.5); drawArm(p, 1, 12.5, 1.8); }
+    else {
+      drawArm(p, -1, armSw, -10);
+      if (punch) {
+        const k = 1 - Math.max(0, p.punchT) / 0.18;
+        drawArm(p, 1, lerp(3, 15, Math.sin(k * Math.PI)), lerp(8, 2.5, Math.sin(k * Math.PI)));
+      } else drawArm(p, 1, -armSw, 10);
+    }
+  }
+  // корпус: широкие плечи, узкий «в глубину»
+  ctx.fillStyle = p.shirt;
+  ctx.beginPath(); ctx.ellipse(0, 0, 5, 9.4, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.15)';
+  ctx.beginPath(); ctx.ellipse(1.2, 0, 2.8, 6.8, 0, 0, TAU); ctx.fill();
+  if (gun) {
+    ctx.fillStyle = '#1b1b1b'; ctx.fillRect(11.5, 0.2, 9, 3.2);
+    ctx.fillStyle = '#444444'; ctx.fillRect(11.5, 2.4, 3, 2.6);
+  }
+  ctx.restore();
+
+  drawHead(p, 0.6 + lean);
+  // паника: руки вскинуты над головой и машут
+  if (panic) {
+    const f1 = Math.sin(time * 19 + ph) * 2.4, f2 = Math.sin(time * 19 + ph + 2.1) * 2.4;
+    drawArm(p, -1, 4 + f1, -5.5 - Math.abs(f1) * 0.5);
+    drawArm(p, 1, 4 + f2, 5.5 + Math.abs(f2) * 0.5);
   }
   ctx.restore();
 }
+// Лежачее тело: видно в полный рост. Анимация падения «раскрывает» тело из стоячего силуэта,
+// при подъёме — обратно.
 function drawDownedPed(p) {
-  ctx.fillStyle = 'rgba(0,0,0,0.25)';
-  ctx.beginPath(); ctx.ellipse(p.x + 2, p.y + 6, 16, 7, p.fallAngle, 0, TAU); ctx.fill();
-  ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.fallAngle);
-  ctx.strokeStyle = p.pants; ctx.lineWidth = 5; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(-16, 1); ctx.stroke();
-  ctx.fillStyle = p.shirt; rr(ctx, -8, -6, 16, 12, 5); ctx.fill();
-  ctx.strokeStyle = p.shirt; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.moveTo(4, -4); ctx.lineTo(12, -8); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(4, 4); ctx.lineTo(11, 9); ctx.stroke();
-  ctx.fillStyle = p.skin; ctx.beginPath(); ctx.arc(12, 0, 5.5, 0, TAU); ctx.fill();
+  const ft = p.fallT || 0;
+  let k = 1 - Math.pow(1 - clamp(ft / 0.3, 0, 1), 3);
+  if (!p.dead && p.state === 'downed') { const left = p.getUpAt - p.downT; if (left < 0.35) k = Math.min(k, clamp(left / 0.35, 0, 1)); }
+  const L = lerp(0.4, 1, k);
+  const fa = p.fallAngle;
   if (p.dead) {
-    ctx.strokeStyle = '#222222'; ctx.lineWidth = 1.6;
-    for (const ex of [10, 14]) { ctx.beginPath(); ctx.moveTo(ex - 1.5, -2); ctx.lineTo(ex + 1.5, 1); ctx.moveTo(ex + 1.5, -2); ctx.lineTo(ex - 1.5, 1); ctx.stroke(); }
-    for (let i = 0; i < 3; i++) {
-      const a = time * 3 + i * TAU / 3;
-      starPath(ctx, 12 + Math.cos(a) * 8, -8 + Math.sin(a) * 3, 3, a);
-      ctx.fillStyle = '#ffd700'; ctx.fill();
+    const br = clamp((p.bloodT - 0.4) * 7, 0, 15);
+    if (br > 0) {
+      ctx.fillStyle = 'rgba(115,0,0,0.55)';
+      ctx.beginPath(); ctx.ellipse(p.x + Math.cos(fa) * 3, p.y + Math.sin(fa) * 3, br * 1.35, br, fa, 0, TAU); ctx.fill();
     }
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.24)';
+  ctx.beginPath(); ctx.ellipse(p.x + 2, p.y + 4, 17 * L, 9, fa, 0, TAU); ctx.fill();
+  ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(fa); ctx.scale(L * PERSON_SCALE, PERSON_SCALE);
+  // ноги
+  const legs = p.pose === 1 ? [[-15, -3.5], [-14, 5.5]] : p.pose === 2 ? [[-13, -7], [-16, 2]] : [[-16, -6.5], [-16, 6.5]];
+  ctx.lineCap = 'round';
+  legs.forEach(([fx, fy], i) => {
+    const hy = i === 0 ? -2.6 : 2.6;
+    ctx.strokeStyle = p.pants; ctx.lineWidth = 4.6;
+    ctx.beginPath(); ctx.moveTo(-5, hy); ctx.lineTo(fx, fy); ctx.stroke();
+    ctx.fillStyle = '#1e1e1e'; ctx.beginPath(); ctx.ellipse(fx - 1.5, fy, 2.4, 2.8, 0, 0, TAU); ctx.fill();
+  });
+  // руки
+  const arms = p.pose === 0 ? [[9, -13], [9, 13]] : p.pose === 1 ? [[-4, -9], [-3, 9]] : [[11, -10], [-5, 9]];
+  arms.forEach(([hx, hy], i) => {
+    const sy = i === 0 ? -6 : 6;
+    ctx.strokeStyle = p.skin; ctx.lineWidth = 3.2;
+    ctx.beginPath(); ctx.moveTo(3, sy); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.strokeStyle = p.shirt; ctx.lineWidth = 3.9;
+    ctx.beginPath(); ctx.moveTo(3, sy); ctx.lineTo(lerp(3, hx, 0.5), lerp(sy, hy, 0.5)); ctx.stroke();
+    ctx.fillStyle = p.skin; ctx.beginPath(); ctx.arc(hx, hy, 2.1, 0, TAU); ctx.fill();
+  });
+  // туловище
+  ctx.fillStyle = p.shirt; rr(ctx, -7, -6.8, 13, 13.6, 5.5); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.2)'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.14)'; rr(ctx, -5, -4.5, 9, 4, 2); ctx.fill();
+  // голова лицом вверх: волосы по краю, лицо видно
+  ctx.fillStyle = p.skin; ctx.beginPath(); ctx.arc(10.5, 0, 5, 0, TAU); ctx.fill();
+  ctx.fillStyle = p.cap ? p.skin : p.hair;
+  ctx.beginPath(); ctx.arc(10.5, 0, 5.2, -Math.PI / 2.2, Math.PI / 2.2); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = p.skin; ctx.beginPath(); ctx.ellipse(10, 0, 3.6, 4, 0, 0, TAU); ctx.fill();
+  if (p.dead) {
+    ctx.strokeStyle = '#222222'; ctx.lineWidth = 1.3;
+    for (const ey of [-1.9, 1.9]) { ctx.beginPath(); ctx.moveTo(9.4, ey - 1.1); ctx.lineTo(11.4, ey + 1.1); ctx.moveTo(11.4, ey - 1.1); ctx.lineTo(9.4, ey + 1.1); ctx.stroke(); }
   } else {
-    ctx.fillStyle = '#222222';
-    ctx.beginPath(); ctx.arc(10, -2, 1.2, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.arc(14, -2, 1.2, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#222222'; ctx.lineWidth = 1.1;
+    for (const ey of [-1.9, 1.9]) { ctx.beginPath(); ctx.moveTo(10.4, ey - 1); ctx.lineTo(10.4, ey + 1); ctx.stroke(); }
   }
   ctx.restore();
+  // слетевшая кепка рядом
+  if (p.cap && k > 0.6) {
+    const cx = p.x + Math.cos(fa + 0.5) * 21, cy = p.y + Math.sin(fa + 0.5) * 21;
+    ctx.fillStyle = p.hair; ctx.beginPath(); ctx.arc(cx, cy, 4.5, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx + Math.cos(fa + 1.2) * 4, cy + Math.sin(fa + 1.2) * 4, 3.4, 2, fa + 1.2, 0, TAU); ctx.fill();
+  }
+  // оглушён — звёздочки над головой
+  if (!p.dead && p.state === 'downed' && k > 0.9) {
+    const hx = p.x + Math.cos(fa) * 10.5, hy = p.y + Math.sin(fa) * 10.5;
+    for (let i = 0; i < 3; i++) {
+      const a = time * 4 + i * TAU / 3;
+      starPath(ctx, hx + Math.cos(a) * 9, hy - 6 + Math.sin(a) * 3.5, 2.8, a);
+      ctx.fillStyle = '#ffd700'; ctx.fill();
+    }
+  }
 }
 function drawPed(p) {
   if (p.state === 'downed') drawDownedPed(p);
@@ -1265,7 +1479,7 @@ function drawPed(p) {
   if (p.bubble && p.bubbleT > 0) {
     ctx.font = 'bold 11px Arial';
     const w = ctx.measureText(p.bubble).width + 12;
-    const bx = p.x - w / 2, by = p.y - 42;
+    const bx = p.x - w / 2, by = p.y - 40;
     ctx.fillStyle = 'rgba(255,255,255,0.95)';
     rr(ctx, bx, by, w, 18, 6); ctx.fill();
     ctx.beginPath(); ctx.moveTo(p.x - 4, by + 18); ctx.lineTo(p.x + 4, by + 18); ctx.lineTo(p.x, by + 24); ctx.closePath(); ctx.fill();
@@ -1275,19 +1489,6 @@ function drawPed(p) {
 }
 function drawPlayer() {
   drawPersonBody(player);
-  if (player.gunT > 0) {
-    ctx.save(); ctx.translate(player.x, player.y); ctx.rotate(player.angle);
-    ctx.fillStyle = '#222222'; ctx.fillRect(6, -2, 10, 4);
-    ctx.restore();
-  }
-  if (player.punchT > 0) {
-    ctx.save(); ctx.translate(player.x, player.y); ctx.rotate(player.angle);
-    ctx.strokeStyle = player.shirt; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
-    const ext = 10 + (0.18 - Math.max(0, player.punchT)) / 0.18 * 10;
-    ctx.beginPath(); ctx.moveTo(6, -4); ctx.lineTo(ext, -4); ctx.stroke();
-    ctx.fillStyle = player.skin; ctx.beginPath(); ctx.arc(ext, -4, 3, 0, TAU); ctx.fill();
-    ctx.restore();
-  }
 }
 function drawPickups() {
   for (const m of pickups) {
@@ -1350,12 +1551,17 @@ function render() {
   ctx.fillStyle = '#20242c'; ctx.fillRect(0, 0, viewW, viewH);
   const shx = rand(-cam.shake, cam.shake), shy = rand(-cam.shake, cam.shake);
   ctx.save();
-  ctx.translate(-cam.x + shx, -cam.y + shy);
+  // камера с зумом и наклоном вокруг центра экрана
+  ctx.translate(viewW / 2 + shx, viewH / 2 + shy);
+  if (cam.rot) ctx.rotate(cam.rot);
+  if (cam.zoom !== 1) ctx.scale(cam.zoom, cam.zoom);
+  ctx.translate(-(cam.x + viewW / 2), -(cam.y + viewH / 2));
   ctx.drawImage(groundCanvas, 0, 0);
   ctx.drawImage(skidCanvas, 0, 0);
   drawProps();
   drawPickups();
   drawBullets();
+  if (player.state === 'dead') drawDownedPed(player);
   for (const c of cars) drawCar(c);
   for (const p of peds) drawPed(p);
   if (player.state === 'foot') drawPlayer();
@@ -1372,6 +1578,7 @@ function render() {
     }
   }
   ctx.restore();
+  drawCinematic();
   if (gameState === 'playing' || gameState === 'paused') drawHUD();
   if (touchMove.active) {
     ctx.globalAlpha = 0.25; ctx.fillStyle = '#ffffff';
@@ -1467,6 +1674,197 @@ function drawHUD() {
   }
 }
 
+// ================= WASTED: кинематографичная смерть =================
+// 0.0с  — смерть: время замедляется, камера наезжает и слегка наклоняется
+// 0.1–1.7с — мир выцветает в серый, звуки мира глохнут; «минута молчания», тикают часы
+// 4.6с  — резкое покраснение + удар + надпись WASTED
+// 5.15с — мгновенно темно
+// 6.4с  — герой спокойно выходит из больницы
+function startDeath() {
+  gameState = 'dying';
+  stats.deaths++;
+  if (player.state === 'driving' && player.car) {
+    const c = player.car, sa = c.angle + Math.PI / 2;
+    c.driver = null; player.car = null;
+    player.x = clamp(c.x + Math.cos(sa) * (c.wid * 0.5 + 14), 16, WORLD - 16);
+    player.y = clamp(c.y + Math.sin(sa) * (c.wid * 0.5 + 14), 16, WORLD - 16);
+    player.vx = c.vx * 0.6; player.vy = c.vy * 0.6;
+  }
+  const v = Math.hypot(player.vx, player.vy);
+  player.state = 'dead'; player.dead = true;
+  player.fallT = 0; player.bloodT = 0; player.pose = randi(0, 2);
+  player.fallAngle = (v > 25 ? Math.atan2(player.vy, player.vx) : player.angle + Math.PI) + rand(-0.4, 0.4);
+  player.gunT = 0; player.punchT = 0;
+  bustedMeter = 0; timeScale = 1;
+  death = {
+    t: 0, nextTick: 0.9, tickHi: true, red: false,
+    rot: (Math.random() < 0.5 ? -1 : 1) * 0.07,
+    cx: cam.x + viewW / 2, cy: cam.y + viewH / 2,
+  };
+  cam.shake = Math.max(cam.shake, 8);
+  Snd.slowmo();
+}
+function updateWorld(dt) {
+  updateCars(dt);
+  updatePeds(dt);
+  updateBullets(dt);
+  updateParticles(dt);
+  updateHydrants(dt);
+  for (let i = floaters.length - 1; i >= 0; i--) { floaters[i].life += dt; if (floaters[i].life > floaters[i].maxLife) floaters.splice(i, 1); }
+  for (let i = pendingBooms.length - 1; i >= 0; i--) { pendingBooms[i].t -= dt; if (pendingBooms[i].t <= 0) { explode(pendingBooms[i].x, pendingBooms[i].y); pendingBooms.splice(i, 1); } }
+}
+function updateDying(dt) {
+  const d = death;
+  d.t += dt;
+  // замедление: секунда реального времени ≈ 0.1 игровой
+  if (d.t > 0.1) timeScale = lerp(timeScale, 0.1, 1 - Math.exp(-dt * 3.2));
+  const sdt = dt * timeScale;
+  time += sdt;
+  // тело героя скользит и падает (в слоу-мо)
+  player.x += player.vx * sdt; player.y += player.vy * sdt;
+  player.vx *= Math.exp(-3 * sdt); player.vy *= Math.exp(-3 * sdt);
+  player.x = clamp(player.x, 16, WORLD - 16); player.y = clamp(player.y, 16, WORLD - 16);
+  collideBuildings(player, 8);
+  player.fallT += sdt * 0.7;
+  player.bloodT += dt * 0.55;
+  updateWorld(sdt);
+  // камера: плавный наезд на тело и лёгкий наклон
+  const k = easeIO(clamp(d.t / 3.4, 0, 1));
+  d.cx = lerp(d.cx, player.x, 1 - Math.exp(-dt * 2.6));
+  d.cy = lerp(d.cy, player.y, 1 - Math.exp(-dt * 2.6));
+  cam.zoom = lerp(1, 1.9, k);
+  cam.rot = d.rot * k;
+  cam.x = d.cx - viewW / 2; cam.y = d.cy - viewH / 2;
+  cam.shake = Math.max(0, cam.shake - dt * 14);
+  // мир глохнет, остаются только часы
+  Snd.muffle(clamp(d.t / 0.9, 0, 1));
+  if (!d.red && d.t >= d.nextTick) { Snd.tick(d.tickHi); d.tickHi = !d.tickHi; d.nextTick += 0.62; }
+  if (!d.red && d.t >= D_RED) { d.red = true; Snd.wastedHit(); cam.shake = 12; }
+  if (d.t >= D_RESPAWN) doRespawn();
+}
+function doRespawn() {
+  const h = hospital;
+  const fee = Math.min(money, Math.max(250, Math.round(money * 0.1)));
+  money -= fee;
+  death = null; timeScale = 1;
+  // полиция теряет след, у входа в больницу чисто
+  cars = cars.filter(c => c.ai !== 'cop' && (c.ambulance || dist2(c.x, c.y, h.doorX, h.doorY + 40) > 150 * 150));
+  peds = peds.filter(q => dist2(q.x, q.y, h.doorX, h.doorY + 40) > 120 * 120);
+  bullets = []; pendingBooms = []; floaters = [];
+  wanted = 0; crimeCd = 0; decayT = 0; bustedMeter = 0; copSpawnT = 0;
+  combo = { count: 0, timer: 0, mult: 1 };
+  Object.assign(player, {
+    state: 'foot', dead: false, car: null, health: 100, lastDmg: -99, vx: 0, vy: 0,
+    x: h.doorX, y: h.doorY - 14, angle: Math.PI / 2, moveAng: Math.PI / 2,
+    walkPhase: 0, animSpeed: 0, gunT: 0, punchT: 0, fallT: 0,
+  });
+  respawn = { t: 0, fee, chimed: false, opened: false, closed: false };
+  gameState = 'respawn';
+  cam.zoom = 1.4; cam.rot = 0; cam.shake = 0;
+  cam.x = h.doorX - viewW / 2; cam.y = h.doorY + 24 - viewH / 2;
+}
+function updateRespawn(dt) {
+  const r = respawn, h = hospital;
+  r.t += dt; time += dt;
+  Snd.muffle(clamp(1 - r.t / 1.4, 0, 1));
+  updateWorld(dt);
+  // автоматические двери
+  if (r.t > 0.35 && !r.chimed) { r.chimed = true; Snd.chime(); }
+  if (r.t > 0.9 && !r.opened) { r.opened = true; Snd.doorWhoosh(); }
+  if (r.t > 3.9 && !r.closed) { r.closed = true; Snd.doorWhoosh(); }
+  h.door = r.t < 0.9 ? 0 : r.t < 3.9 ? Math.min(1, (r.t - 0.9) / 0.35) : Math.max(0, 1 - (r.t - 3.9) / 0.4);
+  // спокойная походка наружу
+  if (r.t > 1.2 && r.t < 3.4) {
+    const sp = 34;
+    player.y += sp * dt;
+    player.animSpeed = lerp(player.animSpeed, sp / 60, 1 - Math.exp(-dt * 6));
+    player.walkPhase += dt * sp * 0.13;
+    player.angle = Math.PI / 2; player.moveAng = Math.PI / 2;
+  } else if (r.t >= 3.4) {
+    player.animSpeed = lerp(player.animSpeed, 0, 1 - Math.exp(-dt * 8));
+    // осматривается по сторонам
+    const lt = r.t - 3.5;
+    if (lt > 0 && lt < 1.3) player.angle = Math.PI / 2 + Math.sin(lt * 4.8) * 0.55 * (1 - lt / 1.3);
+  }
+  // камера: отъезд от крупного плана к обычному виду
+  const k = easeIO(clamp((r.t - 0.4) / 4.4, 0, 1));
+  cam.zoom = lerp(1.4, 1, k);
+  cam.x = lerp(cam.x, player.x - viewW / 2, 1 - Math.exp(-dt * 3));
+  cam.y = lerp(cam.y, player.y + 10 - viewH / 2, 1 - Math.exp(-dt * 3));
+  if (r.t >= 5) {
+    gameState = 'playing'; respawn = null; cam.zoom = 1; h.door = 0;
+    Snd.muffle(0);
+    toast(r.fee > 0 ? 'Счёт за лечение: −$' + r.fee.toLocaleString('ru-RU') : 'Тебя подлатали бесплатно');
+    hintT = 0;
+  }
+}
+// экранные эффекты сцен: серость, красная вспышка, тьма, надпись, кинорамка
+function drawCinematic() {
+  let cine = 0;
+  if (gameState === 'dying' && death) {
+    const d = death;
+    cine = clamp(d.t / 0.7, 0, 1);
+    const g = clamp((d.t - 0.1) / (D_GRAY - 0.1), 0, 1);
+    if (g > 0 && d.t < D_BLACK) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = g;
+      ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, viewW, viewH);
+      ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = g * 0.4;
+      ctx.fillStyle = '#9a9a9a'; ctx.fillRect(0, 0, viewW, viewH);
+      ctx.restore();
+      const vg = ctx.createRadialGradient(viewW / 2, viewH / 2, viewH * 0.2, viewW / 2, viewH / 2, viewH * 0.85);
+      vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,' + (0.65 * g) + ')');
+      ctx.fillStyle = vg; ctx.fillRect(0, 0, viewW, viewH);
+    }
+    if (d.t >= D_RED && d.t < D_BLACK) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#ff1c1c'; ctx.fillRect(0, 0, viewW, viewH);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = (1 - clamp((d.t - D_RED) / 0.22, 0, 1)) * 0.75;
+      ctx.fillStyle = '#ff2a2a'; ctx.fillRect(0, 0, viewW, viewH);
+      ctx.restore();
+    }
+    if (d.t >= D_BLACK) { ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, viewW, viewH); }
+    if (d.t >= D_RED) {
+      const tt = d.t - D_RED;
+      const sc = tt < 0.16 ? lerp(2.6, 1, easeIO(tt / 0.16)) : 1 + (tt - 0.16) * 0.02;
+      const a = d.t < D_BLACK ? 1 : clamp(1 - (d.t - D_BLACK - 0.35) / 0.75, 0, 1);
+      const fs = Math.min(viewW * 0.17, 140);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.translate(viewW / 2, viewH / 2); ctx.scale(sc, sc);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 ' + fs + 'px "Arial Black", Impact, Arial';
+      ctx.lineJoin = 'round'; ctx.lineWidth = fs * 0.09; ctx.strokeStyle = '#000000';
+      ctx.strokeText('WASTED', 0, 0);
+      ctx.fillStyle = d.t < D_BLACK ? '#ffffff' : '#d32f2f'; ctx.fillText('WASTED', 0, 0);
+      ctx.font = 'bold ' + Math.round(fs * 0.2) + 'px Arial';
+      ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillText('ПОТРАЧЕНО', 0, fs * 0.62);
+      ctx.restore();
+      ctx.textBaseline = 'alphabetic';
+    }
+  } else if (gameState === 'respawn' && respawn) {
+    const r = respawn;
+    cine = r.t < 3.9 ? 1 : clamp(1 - (r.t - 3.9) / 1.0, 0, 1);
+    const fade = clamp(1 - r.t / 1.1, 0, 1);
+    if (fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + fade + ')'; ctx.fillRect(0, 0, viewW, viewH); }
+  }
+  if (cine > 0) {
+    const bh = Math.round(viewH * 0.1 * cine);
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, viewW, bh); ctx.fillRect(0, viewH - bh, viewW, bh);
+    if (gameState === 'respawn' && respawn) {
+      const r = respawn, a = clamp((r.t - 1.0) / 0.5, 0, 1) * cine;
+      ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold ' + Math.max(13, Math.round(bh * 0.28)) + 'px Arial';
+      ctx.fillText('Городская больница Downtown', viewW / 2, viewH - bh * 0.55);
+      ctx.font = Math.max(11, Math.round(bh * 0.2)) + 'px Arial'; ctx.fillStyle = '#ff8a80';
+      ctx.fillText(r.fee > 0 ? 'Счёт за лечение: −$' + r.fee.toLocaleString('ru-RU') : 'Лечение за счёт города', viewW / 2, viewH - bh * 0.2);
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
 // ================= ИГРОВОЕ СОСТОЯНИЕ =================
 let toastTO = null;
 function toast(msg) {
@@ -1477,6 +1875,7 @@ function toast(msg) {
 }
 function gameOver(kind) {
   if (gameState !== 'playing') return;
+  if (kind === 'wasted') { startDeath(); return; }
   gameState = kind;
   const t = document.getElementById('endTitle');
   t.textContent = kind === 'wasted' ? 'WASTED' : 'BUSTED';
@@ -1484,7 +1883,8 @@ function gameOver(kind) {
   document.getElementById('endStats').innerHTML =
     'Заработано: <span>$' + money.toLocaleString('ru-RU') + '</span><br>' +
     'Машин уничтожено: <span>' + stats.carsDestroyed + '</span> • Пешеходов сбито: <span>' + stats.pedsHit + '</span><br>' +
-    'Разрушено объектов: <span>' + stats.propsDestroyed + '</span> • Время: <span>' + Math.floor(playTime) + ' сек</span>';
+    'Разрушено объектов: <span>' + stats.propsDestroyed + '</span> • Смертей: <span>' + stats.deaths + '</span><br>' +
+    'Время: <span>' + Math.floor(playTime) + ' сек</span>';
   document.getElementById('endScreen').classList.remove('hidden');
   Snd.tone(kind === 'wasted' ? 160 : 300, 0.8, 'sawtooth', 0.15, 60);
 }
@@ -1512,12 +1912,16 @@ function initGame() {
   combo = { count: 0, timer: 0, mult: 1 };
   playTime = 0;
   milestonesHit = new Set();
-  stats = { earned: 0, carsDestroyed: 0, pedsHit: 0, propsDestroyed: 0 };
-  cam.x = player.x - viewW / 2; cam.y = player.y - viewH / 2; cam.shake = 0;
+  stats = { earned: 0, carsDestroyed: 0, pedsHit: 0, propsDestroyed: 0, deaths: 0 };
+  death = null; respawn = null; timeScale = 1;
+  cam.x = player.x - viewW / 2; cam.y = player.y - viewH / 2; cam.shake = 0; cam.zoom = 1; cam.rot = 0;
+  Snd.muffle(0);
 }
 
 // ================= ЦИКЛ =================
 function update(dt) {
+  if (gameState === 'dying') { updateDying(dt); return; }
+  if (gameState === 'respawn') { updateRespawn(dt); return; }
   time += dt;
   if (gameState === 'menu') {
     const a = time * 0.05;
@@ -1611,4 +2015,3 @@ requestAnimationFrame(loop);
 </script>
 </body>
 </html>
->
