@@ -16,7 +16,7 @@ Downtown: Dirty Money — Эпизод 3: «Ночной заезд» | Прох
 
 ▶ Играть бесплатно: https://interiorpurpler.github.io/Downtown-Dirty-Money/
 ▶ Исходный код игры: https://github.com/InteriorPurpler/Downtown-Dirty-Money
-▶ Весь сюжет одним фильмом: [ссылка на фильм]
+▶ Весь сюжет — плейлист: https://youtube.com/playlist?list=PLO6FaONCZMtE
 ▶ Следующий эпизод 4 «Черепа на нашей улице»: [ссылка на эпизод 4]
 ◀ Предыдущий эпизод 2: [ссылка на эпизод 2]
 

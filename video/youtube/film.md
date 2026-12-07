@@ -17,7 +17,7 @@ Downtown: Dirty Money — ВЕСЬ СЮЖЕТ одним фильмом | 6 ми
 ▶ Играть бесплатно: https://interiorpurpler.github.io/Downtown-Dirty-Money/
 ▶ Исходный код игры: https://github.com/InteriorPurpler/Downtown-Dirty-Money
 ▶ Релиз v0.2.0-alpha: https://github.com/InteriorPurpler/Downtown-Dirty-Money/releases/tag/v0.2.0-alpha
-▶ Плейлист с полными эпизодами: [ссылка на плейлист]
+▶ Плейлист с полными эпизодами: https://youtube.com/playlist?list=PLO6FaONCZMtE
 
 ТАЙМКОДЫ
 0:00 Интро

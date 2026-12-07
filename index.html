@@ -3,8 +3,10 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"/>
-<title>Downtown: Dirty Money — 2D GTA</title>
+<title>Downtown: Dirty Money — 2D GTA (v0.3 test)</title>
 <style>
+  /* шрифт логотипа из роликов (Russo One, подмножество латиница + кириллица) */
+  @font-face { font-family:'Russo One'; src:url(data:font/woff2;base64,d09GMgABAAAAABzcAA8AAAAASfAAAByFAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhYblzYcGgZgAHwRCArkeMp9ATYCJAOGCAuDBgAEIAWIdgcgDAcbZToF3PGwcWBgQbskirowSaEoSgdpW/J/nUCP3dNELEVZhEOYVyoLETU9HR7hL6r04QpE3PTNmPO+djOeOBuBISBSzsBxPmruH7xu/Z8UIEWTJTcSWEk2hHaVoCSUWK6P0IL0UFoiKEmoj4AElawL+zC7kie5u8IKsbACKqjcVaJyLRiMBZ9kdq1YSvkFXmnMCjz8/+X7+5xzZ9bKPEtvHKJOwUqJQLrgJ/rAnUoTiWbURnPSg6yk0BebWwH8B4BVauYMFnhJ3bvEK1PqfJArU+Vr7m5ZDx5BCv+EvMFJGZDKR86YyERnQrm0/w0DDS9wfYEXOD4el8Ph8nDzr9Nc9Q8AxtuSTgfDcjcs3eb/v+iDFFnKVZG+4oBTMBRkhXxsh2ynxGTFaZ+OHRdoAlpG4PHeXvj/fmrSHHt+jNPxFqXAANYRCiHSz5e81280SkGytuCUUr601d4dniAUVFFlBjiQBVAS9UiSlLvPPhNVVRHzPV/+9ZZ97bFrpqovIuKoI6Jq7mNpuqMZCwgu9NveMZxWsbS+EVGCJRxwUdhrJ6AAmAfAp6IUv/j4fAAsIlKUu4sNdcBABwDbQtzemPoGdGz0GABg8MtiUdK7vrFhSXm8iHcxnT7vRnHKv6tl2Zb9eSKvVkytrswyVG+RNVlvarYZWk272f7W0T02Wwx2rd1lDP+xG+g3d0Rbeq+ne/r06t6oa4VC3ld94iXySvTSMIDxJQNlxLPWMNQMEwNnLmECeDA1O/AfsBisOVnFUDt8O+yaSCYbhhOTirbh8vDMnsxbIbclior/xQ0oStAwsHF4Q/At4EPAl58vSQQKEiwUKoxUuAgyclGixVBYZrkVVooVJ14ClWRp0mVQy5YrT75CRYpp1GvW4lt/0sriO23a4X7wo+06dPpJN7td5uBue/xsr159+u1zAOGIYQ7HHHfCSaecMeqsMQJ1kPLrO5KGNfpRdNmumJVpbmst+S7W/vhs11zn2E/f3f49VFMsMGsq/pQvT2WihQG74Q0zjR8odlNcUS/qaWpquvmeuOWtdKGMUkA4acEWJyBIKIhAfiP6xnQUWpbeWHFifcVBhQlF0kD1W+MpWkybLp+Zji/dPksAGjwZ5SWW3/qSnSJu/7bkCZv4JIokVEoOtJpkKotST7LncpJLnvJBQeFdFvublsOLQxc9iuXGsq7oRgGb7kGj5qAFYgj2EgfZB3z8TDoVeylO0ayq39Y8SNgMnnl9ijm3KYY53iQJH/PsBuie+XBFP2ruuCWEECSEEEJIKgoopIhiNGg9VJ9S+A3MWXnfIa+VqC80RO+PiIiIuKKWgDEyKw6Mu0zb4pRneDI9olII53KhE9PJcGZcXHoJec9EMRq0gYxPg2gONy00lcfCKd5cydAu3YNpnoLkpFyd0CgtFd2mLLYasANPSq0WpElNcgIVpVKFoAjNiEMxyymX27+kVhk14ETqB1nmh6t2gwyoybELq7wugbfBi7HRazP5RVCz5lpjnevvoclf7KliB6mecz/e7epguWN7aphzjo7o1HODyfLZ5FA6XWlKTsnDov2W9sG3FrE/53L7i82/1mPN6dDP+9ze9KpP6t+0r2s/OKABMMhBHbo5zJCIyS8c4SjDODjGcU5oBCLBSU5xmjOMchanja3n2u+J73aUwzOIBqPDSOrSijWeNy8DK8Z+ei+USo3PvnkW63CrcSgQXxPdSMGC7Z2cGqEAnhgAADAABIAAEAAAAAAACGtbLo7VhWEP8EMLKPZln/ZTBzYNiEEOBlh0ohPPFBEREdFpjfYAU7P/WfjYd190uOLuN+tA2sMMZhK2e2Ri4I55CxUvk1kcJs2a3DlUrdGPKRzv+XBx7HiVVP81PLK5NKLspKP5y5PRfibpo/U7nPU6b2nH5f1LyJldC3ubhGHdfZg7tARHOVaObRTzELTWAry6Wd05700v3m/Vy/ZPRJz0w8BAQ66yE37cj/nwLa4/07IwOngA6sdsB4A/v0v5Q24GlUf94xPo96gFoP6h+jwnF5TEWz603vePoM0YAgB0AECdzjEAYlRwQxMfRnkeoKsa+ezOmXn6Vj9no9CzWvYmXywRhwT4zM0ZpBf7+GI/8q+Yezn23zf/fsvv/Qvixd4Xe57/AhRXigXKOAeFSzVQnrVv/QnuAUBuhZW/xqjfMYXHo71MorYVTRNuqCWt03E66gVSckls22Kxfv0kCoyjQu86g7ALPG58T68H0iyam25x8aNadIlHb57XcYf826J2lNN/haMGsmYUEXpsr2Xa55h53FjRjvFIGuRDLB0YFdRpIlcsmI6fFFsWXFFH40ohWFvjlrmrEvphTF0QE+O1i3ukKmWeu65114tcegmH44hB5E8R91Y34UYfp0CyknonTS11PGAFSVrFMsOBUMDnVbXu3UiHzY5oRpgUqwLJnkryp5HC0HbMpjqfzejflxlbB7+PE6nq4KC+iHsIi9LCQ1l2Q7BPl5FAeuZEQYqGhc9RKZ6x3gTdr6ZfLViBRHP11GnDnn6hKMZ7FF3dZzNWC9kRZGBrehfH32EhIG0L2PNsLmi1cY3LsGLhdlspd96d29enK1cJHyR/XqnL8WmSKBQcTIXawBiS/0vlJ/L99pGuHheGtfbJgrR5KMODvLirFCgOp5iCUgLxsWNHgUAZe8mka5msTuAoaM+znSSLC5NSLjUtsPIxsbx7yHsT9U72tLODLKvODy3HAoUGFW3ovF5aPNyJ2oTngTbRW82cUSlyVDQbZY0TKzo8fO2UL79vf7/i804qwmtEmaHi8XIQTGi2CcFqatlHYzt9mGyG5gJInDaPqSvgxEw11VSLTmCNDcVwJ1OQp+QeKe1jiGgFoDFEd9FWDrWVAwDpgSFdQVr2arPjcZj0Xe8FmhQdHO8kzmfd29eAAvfQApd8yRvXTbDjGBTDOfZUGKc0vfjh468iep5DRGJsQEXuo1i2XbEgnCiLeLkQR6wpvSHbxJ3epR5G31ZLMSgOq/eqWqy4b5dIT8KCsZ0tWV0NgwIVCxo6qwSVxwgK/r+2JL53l6x26szZHAskJ3sV7/aI1GTeKJSosUjfZkOsuY0ze1rQ9c6+de3qtCYvKmGIas+w0+gfmhgQo5unfwfubG7QeqMquo9zqKC1oGchlcGWW2gzz+KE988z97GY4QwZ6zsajR55wZAHRQWB3n80ND611fphJygp1p3w3NIqK6jrG5HATpAmMrRToZ35AjmTucXgeCeqw5A6l4NMh6QW7WnQZMt0sczi2PSzPJwvbHbGhC2XNW+sMDTsTfSv35MpTEEBA40kyN0kum3TduUfplm9L07JrM3GLC6MusjyjhEePDSM4UOziuVwZzMFSZxlQ6K3o/u9uBib8xH6Ke4bdrV5Cb/ixQKze1RWnu32CXV/j4ZMmTPcmVCrQF7WTsmmI3WhryYE0eDUiaISQewwlX6DUdHqJdA5Wq4RaadCw9KuGqJQQ/Tcx1Dt7e5Ux6MCV8YhWhBx0fWdu4+cWLcKXN7I2k05YFiwZpVeG+JMT8nHecwV1Ebq1rqzbVc7KuMu6x3b6OgQe0oI6/Q328+eJdZa6/cNBUy6fZ0XkJ5irXMqykQ7SF2dTFp3lFFJ8nnMFggiLggkfltmNOMZRnsw0tIbQO4nnU3R68x8kmH4gGGR/wJalV1Eh832qceC/hRBIPRsK6E9kt8lZ6GB3MMUROjK0yyaoXbvv3vlml9hyztPOTREjp5xEj7kerWTAtEKFsAkuz0MkUsM0jdCd9MtELR+kYMXYVK0UMPcL3XCE09GhrFI4UJQQFycBOQ8vUw1DDC65cawkEWU/ZDus8y0zvbegqwRNU8vajasfu1c6821ib6dR3nlfAYRyf8G1y9RATf8eR6U8HrINRiutvZaZ3NTTCykHMxpPpOxSFasKeykVQTli1dNnrkuq8Ue36e1pCmL04Vq6pIFovUw/OD+V0sD/2LEcxcJFQ9P+Ygp8P0ciwksP0OOzwwE7KCZ8EAz49yvD+4XhinwWFFQs5ne+jJdYlx5MlKUQQZit8C6X6hRici9Xo8qTWJhU4M822wBNE3taTx4bZ+bV/VSOJ1FXlu/eFDhyoXPrnxunkN60//4hkmtLgtcrKkGA9QeeBqsmIgyrFh+Y+jddj1/qShyLjxdqnyrkd7gJr0YOw2981COgFfFe1HxqEzDhWqmtFVnIs0n63oYjaomJ0Dl4kLUUG/d/H2upkcVZG4QWG1nzwHnyMI2HPwK84MB/3PA2coJs60Xoj7bJFZQxkTuspTTi5xN2jVGg7ag4Pd5KH8IzGvwaYkcX2BBr3xjOhn81fXBWqXpk8I32FPw5VPMd8WUzalhGaNcTWnuzPIUG8UaC3qW99l7B7ZuLOftFIEF7Z+mupL/VXbSp8Kv77Su7JtOiaGNp7z0Hry/dPopL8GTBzGK93CLTpbD63I7ms1bUGw6VFfsDjo76LApsFeP5cdiVb2oFRAEZb2XoVOUu7Nkuo4hpzKnl1qxJHUr/OS78p9HKKAAINezKjGgoxvIzaWFUUH1ks/N4MhpajPPXnePqqGstXzjFaxnuLm2YWptf83dTqwPza/rcs4P90GQdZN2Ern1eL6kb9oNZBeRPo1dY6qjhqD6qnuNxSy01VnaGelP3BybMNteKYinN0NIx3uOTkAIDOeqS0ur+YTHLLaHDv04B8P4JTadVquT6zTa9vdqtVPa6FHKAPt2p32rU3YTUyoxzbbGnPICA0W7Et2ewpJKEdjIfIWcFlKann1/1fWYVIzFRZFOKV4SnayfkzWoVuPqBltdFt1Klm8iIDqdALdCGM2uvKTqsgZuTw9ACjks3TqYSrzo2pY7ZFKu1DcleUggq8waA7kHCJz4Oi0Iu0k8yagJ1WMgFOB7Hkl2EiDMSQQ44eJnDKvTXBkxEjTmIixl6hvDYIApVGY6k9U/Bkuf5yevyvnp3p4s3N9VSZNjmC9e+5PAVuahXxHrE45RQAhQDJvEXZB7EjxvablIi8WkXlcv8M/vXcTSabWw1WbCpw643xBhJ+0q3NWTLCR5VLLnBS619NMzFVX7b/+y7QJi1aXTqQ0NklVyzTokRZWYnZ1o0TJzVQWlP8iN7SHvA+owTINh+dxILjCd/vjbpe6ppaUwX4BhqIAQ2FXsNgaYhWtiDm2r3dg7wmJZT2+9htWB9waSOq5x8gSEQIW30G27gDz+ZvnHSIGb8gAy4M3fmaOBTK+Cu932ixOWN87ub4LQrZY9lt23Fg8SGSW1MALM4xeQQ223G552736qn14iJ/FPefkCIgBzsfe3dR3m2Ma8gxyvaWio8SXmVqbl5aWZ8E5Xvr+IryIL3MYQImQ3whQ1iZQQv2WGMzQU9p2ikRvJ9YAQjI4znG7XfFzaPCPd0p/1CVY6O+y2JTK1FMtRMnz6MYa5cTfqKAzDMAInIlDIfIbsqCC7gVeFK3U7SgGx+IvssgIPJQ0uOhs2bGiY3u/eNnb6rUZDDBCnhMqwsTC8yRqKh3Y2wTSZAQZfMezgfPS9zDBB0FhK77SYY6CXFM4IJ5qTyAxCQlsVrhnQ4LFY2J6t1Z6vYVoz6DlHtNmCxzBguvaX0PTwXONFl3SuPf4amLIZ8YAxEnZstf0Xf0lbl+eaaFipK5/rdU0dGIg4Ngw+f8YwYkwsJZbOqKkMrHQOnJjhcqGm3eTpv2OY+4kbwyC4L4nZmp2dyBJRqfu3lLO4kdy00CgBGrN5NbkxWlfz43HTLXyyTTAZgZAOb06Zw7F320WiYC2uGFqM3DE50WbkFi2tnF7LgA4yYhIvwifhs5OcrS9TklnuYZh9vwp0t4Y+GrsxLHc2Xay6OH7O6Wo68RAXJeMFWEzBTUH4RcnbErft8UPcFPLshPUxIJ2pgVx7OheDOkqOQsbSkgOl+Ao89vmANi6W4uZHZlwKkgAnEeaEsFuZ4RTnSJi9asQQOxUgPDf1LMS40DhErBwC2pboeATr5EZyWZDv23oK2YHU4W09nf+v85egloUT9jW0pzjuZ/bfoKuBNfdbPEGh4yg6UrQOSanJ3yH+hDEHeDHPIttzPaWVaej4VEEzwoGhlq3wZ6NrhGMspC06Hpm2d4JRD2Z7V09BKFD+UtcFZG/lRdPMvXVGi9VooHdx4HnUxbVeKt5EPmgd1Dv0KqtqDhi7yuq1D9pDlVrsZhHJxL0XEIuLo+dGcpsGYre9wzcw6MMLL/micL/NYcpmA0PeB9jMAh0w//OsoynNmjrhwB2gHylZx7RYJD7N4a+Fx+3NRf6LW5P9yXq18cxo92w3b9R0C5TxzK/tYGKEQ3DMh0HXwmznsxr/xSwhoOqpHuFJSFPK4EH9FChqj47PqglvJCCjuyuzvCOywxwUNQfujpQWND2+oj3thGOsR9sjgdccu42OW+OWO0x2a1PXGhsv1Dt4PUxlfmppeA8Ibb9yNoJi3Z+8/DyLbxYlRh4WoYcd/xWBgXXMkl3sHGbFkKYec4u15V2nbYGfO5Vuhbu8Rye83ROk1FQJZbeKY10D35Q+9iGjlLgK0DTsh0rv8T7GAGO8uO8h45b0se8lrw/OjUSnMy2akOp/Xv042pxblTs6EeyfqVUDtZ1HQ6xT1nsURkKKgwuvIdbBLZzpTPDD8XDLZrJ8Cx63/E1cK4SpIbKChHMUycMRS06lZvkpd46nWjxeCZZcyexcGN92SfwNZAuK27fSdzqPF1PpmUdnFtoZ6gvzfKHmaPhTZx8Tp6FN/eFuEi4wxynMKqtKhZiEXV7e1gDeanpialzXY+0BOlmnYlZhKApqMfU0FYvWlOhqplF6NZ22NQL3vPBPS0+1RVFXrRiInScgTVZU1yks1T0WmEohTSQ7oSIOM0Fx18kE+7WktMxxI7l84cY+32RWRqoSC3n6rL5IUTh6GbE6XSCQTwgfUlyqu6PfKeVIb7ch5FDg6IMJnHhrcwKQj2seM20t31TRjmhRk8gEZt59bkZqwnqOwcLRL///5VafzXtpcLiGjSLoO+yfKVf5+XHfmFSpMlTuEV4RLgJYh3drgYXs/er9IwleTTtlc9WQV2wofsvwYw1FOx0zO4czjoG/P8Y1SvxqWDUDKkVn854G3DSnTClLVrFH2dQpPKcJPx0ZpwFvqVkKDZ7ocsNSA0DlWDzkniZwoq4Hv4T31LFvw45DYvaq8lKlXSMznNnCF4k6NeTynXK4l1tWxsmv4ihEt1enNhhUl/J/ka5FWNzGmpKdwNy8cog0DsFh2RpZIUIcGztWyo3kSqLjEaOD1wNIRV5e2idc86jnEQbOsAhTGTOsPOx5/G8ZEZQlW7p48VKZOc4Q6OcXmFYN+lzOiDBVL60zQWUwXQDkjKFIl2OKdw7P7HRkVIYH7qN/G3wSP6V/6uj0usgGmkVoKRjmtiNzRgIY7CckBOBG6HPOj0jjEMwtbe9/JzhxF/xzvBu6B0Y5/5UeHboj1Wlg2U9X/JRMK8o1aUpHfIusSkgKVZi4MjDbisbERa1Kpl+0MqpYf06FkIjKkGIzApCOWU617xlM40/W8HtR4ibfuKnu0AcEesnhqaOusdhN4FM6dqzy/ywWkcWPG8kVAfXTj2SB5X9RSdLg0EcRncBYnZ1jTrGGI9uoQq+w69EiJn17faCK4Gq6WzSyIWIm4rroQqFphoZ6sPKNXjPlKVaN8GCKYDXv7+4RXbfOPRssyfQshmixuLxZRarMiXp3TojEMI1Sg8yr0eTBSwDYmLSKgRcON982Me9qtToJKREQgpz1zFRyjIQj6zsBgcAFLK03DFKc01hbjOUicDzhtFtE9k/99q6U7Bn2jjtJRE8LNrtIVzkt1Bbt2hjp+DunQEAI1rJwVn4piMFLAcYaG29/jMAKsavL5lqD8vxcte/cbB5ETgdd5Dtr81vXlqlZhTZXxc0+PT8A10z7We6906EJ6x/t7AnRjn71urIcZm4oxxYtWSDt3oSiLWv0wkPvB9hRFIabeaUJOZm6vZoJZbI5J0s71OF05nO2hY+t36hpJF8Cnntb52wOHvj/l54kddBbwtpsaXMHmU1R8Y1xcC7u2xQkIAhr2eXqZsj0nyWB1u8Hlt3wR9EYo2LcMa7AX+a50qfQRzLwvTVQ8lmm72a4jBNyt8MtB2SLBkbKhfSTFrdO5ua0pCbkZMoMxQsmlMkh+5yHLiDQ7j3Kc0iGAmL3DLSE8VYbUCUbNpHmdnx+xbg6xvj8X5WdhBT+/YORGbbNgoYIkMoXPIcN58zSErKz4UqxRT/CcfBG9wj2CEZ5Dg50ZY47eA432dq0g65Ugne3bSP/zemGX1P2it/LknabwzZo/a/Vw3H+1keZryMcRF2ifjInvPASiqroKtTBiKIYHWsE33iPDzGGGeP6vkjGKRliV5b2wYthmc9kS5sbhP/65xumHTxHf433VvzOMcmNBLkINCK4ggcXt+codJlE78Fr9VkcEWm24dbfukIljDPW2LxncLyGvbK5QaU6azWtbnZE+XbgNa3xoZXMHacQ8whHk8vKX7a8RO9griVG76g/A2GZ4WnuytTvhtzkhd1CFFXbBKjB8t97ML90YFQ/HGF7lyZHC3P1P5aw25067OJ54aplhSUmvXnJieeyqzL0W/ldgjVFvCX8X5jUIM2a+PF6u7Z/Wnin/jYo35/L8/v/yLVc7A1s2gcA8Ftf/c34OWZ/n/3YzlYvAAYqpfK/ZTb9E8+QfsfdyqtwiSIFd+uL5NFBlI+wciNRrcHPm0QmtTGSDI5i6qb+O5i27j07A/UDNLrpYUZ1Au2gKLcJmhGQetFM802XXbNm4xOddaREu6jduzLSICxri94k/YaggY5t0qPSGCCKq1jJzlhWwup7/ujDUe3SR9iP1rrS/2PbVN3RyuwSvWPxMlEFw0a9AJR3ZimeQT3jlxbkGQJFzxVB4xJ5bc+XhzL3pePBa2955JHXXnIkWYKlK+LqykykZ1LW2g6Mar1WZghYQQV3sQkrpLDuA+WtTF9fEY3LH6NiSUxmEkUHoJ1mkrE79ZWhyLgvxyZe8SOxo3ijpRXQgeXNT0jiME8AYGaIZlfo8bnqrM0rLMU8YI0Oq79Bvcev8g0O3P0jFmtctZgw5+EnxtZ6Isb0c0kXY+oDrLEBK3FuPdPk+fUrLFMy60AHZck/4TIW773qj4C6jy/foOiZWrFqHmtzEzMxH1hch2ohlC89cEmVRVVIXt+zTmM5ayiyEG4+Jom27KsMD4uJoooca+ZWAEMBcAmKeEnigQqA0r+lBEBrxlxnmzcaEwCOgDah4DmSUHG4Epo/uLqdLks8fBmsxJM4ghIv6khMGETRJSbciYRlU9xM5pGkKpkf4qxKOKLqz8bz/jsJ6q33NZNqlapsIIbSW0RMLoKMTPhZy0kPpUazb1KmTp2viaUrZ1SvThmDwc4a0aNLmGy06HywSbUNqoZyQjVKJtvKtaay8QjKzGuj8iGJy0Y13lFbi2X5Vm6kykO10QQTXNuhFeiw8INiPisAahpV6yTemyUixkNtfkwI946tT63WSKys2cD050G8sP4jMfdWQXEPSyTtx1m1G41U8iGdtUGUG2Jxat/tYkNr7LTEN1oyzP431lth6duZgXGeKj5x1ModVFgTo6qcoGp7rVfOsjEf2vgzg6uJM2TlBk2K9DBZv7POfGe6CdLOgP1tYrhO72Gcl+ex6rhNRzzKspV5N3GyW9uQqphIBtMztPWHLcFQbVd9ff6Vlsqikq67TnNdau4kyD18Jua2HqP/AAA=) format('woff2'); font-display:swap; }
   * { margin:0; padding:0; box-sizing:border-box; }
   html,body { width:100%; height:100%; overflow:hidden; background:#0b0e14; font-family:'Segoe UI', Arial, sans-serif; }
   #game { display:block; width:100%; height:100%; touch-action:none; cursor:crosshair; }
@@ -13,7 +15,7 @@
   .title { font-family:'Arial Black', Arial, sans-serif; font-size: clamp(34px, 7vw, 84px); color:#f5d76e; letter-spacing:2px; text-shadow: 0 0 24px rgba(245,215,110,.45), 4px 4px 0 #7b2ff7, -2px -2px 0 #2b0a4a; text-align:center; line-height:1.05; }
   .title2 { color:#b388ff; text-shadow:0 0 24px rgba(179,136,255,.5), 4px 4px 0 #f5d76e; }
   .subtitle { color:#cfd8dc; font-size: clamp(13px,2.4vw,22px); margin-top:8px; letter-spacing:3px; text-transform:uppercase; }
-  .btn { margin-top:26px; padding:14px 44px; font-size:20px; font-weight:800; letter-spacing:1px; color:#1a0b2e; background:linear-gradient(180deg,#ffe082,#f5b301); border:none; border-radius:10px; cursor:pointer; box-shadow:0 6px 0 #b8860b, 0 10px 24px rgba(0,0,0,.5); transition: transform .08s, box-shadow .08s; }
+  .btn { margin-top:26px; padding:14px 44px; font-size:20px; font-weight:400; font-family:'Russo One','Arial Black',Arial,sans-serif; letter-spacing:1px; color:#1a0b2e; background:linear-gradient(180deg,#ffe082,#f5b301); border:none; border-radius:10px; cursor:pointer; box-shadow:0 6px 0 #b8860b, 0 10px 24px rgba(0,0,0,.5); transition: transform .08s, box-shadow .08s; }
   .btn:hover { transform: translateY(-2px); }
   .btn:active { transform: translateY(3px); box-shadow:0 2px 0 #b8860b; }
   .controls { margin-top:24px; display:grid; grid-template-columns: auto auto; gap:6px 18px; color:#eceff1; font-size:15px; background:rgba(0,0,0,.45); padding:16px 22px; border-radius:12px; border:1px solid rgba(255,255,255,.12); max-width:92vw; }
@@ -23,7 +25,45 @@
   #endTitle { font-family:'Arial Black', Arial, sans-serif; font-size: clamp(40px,9vw,100px); letter-spacing:4px; }
   #endStats { color:#eceff1; font-size:18px; line-height:1.7; margin-top:14px; text-align:center; background:rgba(0,0,0,.5); padding:14px 30px; border-radius:12px; }
   #endStats span { color:#f5d76e; font-weight:700; }
-  #pauseScreen { background: rgba(5,5,12,.6); color:#fff; font-size:34px; font-family:'Arial Black', Arial, sans-serif; letter-spacing:3px; }
+  #pauseScreen { background: radial-gradient(ellipse at center, rgba(10,12,20,.55), rgba(3,4,8,.88)); color:#fff; }
+  #logoCv { width:min(92vw, 820px); height:auto; display:block; }
+  .logoMini { width:min(70vw, 460px); height:auto; display:block; }
+  .pauseLbl { font-family:'Russo One','Arial Black',Arial,sans-serif; font-size:22px; letter-spacing:8px; color:#ffd54f; margin-top:2px; }
+  .menuCol { display:flex; flex-direction:column; align-items:stretch; gap:0; min-width:min(320px, 86vw); }
+  .menuCol .btn { margin-top:14px; }
+  .btn2 { background:linear-gradient(180deg,#eceff1,#b0bec5); box-shadow:0 6px 0 #607d8b, 0 10px 24px rgba(0,0,0,.5); }
+  .btn2:active { box-shadow:0 2px 0 #607d8b; }
+  .btnS { margin-top:16px; padding:10px 28px; font-size:15px; }
+  .menuNote { color:#90a4ae; font-size:13px; margin-top:12px; text-align:center; min-height:16px; }
+  .ytLink { color:#ff8a80; text-decoration:none; font-weight:700; }
+  .ytLink:hover { text-decoration:underline; }
+  .expTag { display:inline-block; margin-left:6px; padding:1px 7px; border-radius:6px; background:#ff6d00; color:#1a0b00; font-weight:800; letter-spacing:1px; }
+  /* ---------- меню сохранений ---------- */
+  #savesScreen { background: radial-gradient(ellipse at center, rgba(14,18,10,.82), rgba(3,4,6,.95)); z-index:12; overflow-y:auto; justify-content:flex-start; padding:18px 10px 24px; }
+  .savesTitle { font-family:'Russo One','Arial Black',Arial,sans-serif; font-size:clamp(22px,4vw,34px); color:#fff; letter-spacing:4px; margin-top:6px; text-align:center; }
+  .savesHint { color:#90a4ae; font-size:13px; margin:6px 0 12px; text-align:center; max-width:92vw; }
+  #slotList { display:flex; flex-direction:column; gap:12px; width:min(720px, 94vw); }
+  .slot { position:relative; display:flex; align-items:center; gap:16px; padding:14px 16px; border-radius:14px; background:linear-gradient(180deg,#232a33,#171c23); border:2px solid rgba(255,255,255,.1); cursor:pointer; transition:transform .08s, border-color .1s, box-shadow .1s; }
+  .slot:hover { transform:translateY(-2px); }
+  .slot.sel { border-color:#7CFC00; box-shadow:0 0 0 3px rgba(124,252,0,.18), 0 10px 26px rgba(0,0,0,.45); }
+  .slot.empty { background:repeating-linear-gradient(135deg, rgba(255,255,255,.035) 0 14px, rgba(255,255,255,.015) 14px 28px); border-style:dashed; }
+  .slotNum { flex:0 0 auto; width:62px; height:62px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-family:'Russo One','Arial Black',Arial,sans-serif; font-size:30px; color:#0b1205; background:#7CFC00; transform:skewX(-8deg); }
+  .slot.empty .slotNum { background:#37474f; color:#90a4ae; }
+  .slotInfo { flex:1 1 auto; min-width:0; color:#eceff1; }
+  .slotTitle { font-family:'Russo One','Arial Black',Arial,sans-serif; font-size:18px; letter-spacing:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .slotLine { color:#b0bec5; font-size:13px; margin-top:4px; }
+  .slotLine b { color:#7CFC00; }
+  .slotLine i { font-style:normal; color:#ffd54f; }
+  .slotBar { height:6px; border-radius:3px; background:rgba(255,255,255,.1); margin-top:8px; overflow:hidden; }
+  .slotBar u { display:block; height:100%; background:linear-gradient(90deg,#7CFC00,#ffd54f); }
+  .slotTag { position:absolute; top:-9px; right:14px; padding:2px 9px; border-radius:8px; font-size:11px; font-weight:800; letter-spacing:1px; background:#ffd54f; color:#2a1a00; }
+  .slotBtns { flex:0 0 auto; display:flex; flex-direction:column; gap:6px; align-items:stretch; }
+  .slotBtns button { padding:8px 14px; border:none; border-radius:8px; font-family:'Russo One','Arial Black',Arial,sans-serif; font-size:13px; letter-spacing:.5px; cursor:pointer; white-space:nowrap; }
+  .sMain { background:linear-gradient(180deg,#b9ff66,#7CFC00); color:#0b1205; }
+  .sAlt { background:#eceff1; color:#263238; }
+  .sDel { background:transparent; color:#ff8a80; border:1px solid rgba(255,138,128,.45) !important; font-size:11px !important; padding:5px 10px !important; }
+  .slotBtns button.warn { background:#e53935; color:#fff; }
+  @media (max-width:560px) { .slot { flex-wrap:wrap; } .slotBtns { flex-direction:row; width:100%; } .slotBtns button { flex:1 1 auto; } .slotNum { width:48px; height:48px; font-size:24px; } }
   #toast { position:fixed; top:12%; left:50%; transform:translateX(-50%); color:#fff; font-size:clamp(18px,3vw,30px); font-weight:800; text-shadow:0 2px 8px #000; z-index:9; pointer-events:none; opacity:0; transition:opacity .3s; text-align:center; width:92vw; }
   .touchBtn { position:fixed; z-index:8; width:64px; height:64px; border-radius:50%; background:rgba(255,255,255,.14); border:2px solid rgba(255,255,255,.35); color:#fff; font-weight:800; font-size:13px; display:none; align-items:center; justify-content:center; user-select:none; -webkit-user-select:none; touch-action:none; }
   body.touch .touchBtn { display:flex; }
@@ -32,6 +72,7 @@
   #btnFire { right:18px; bottom:30px; }
   #btnWeapon { right:96px; bottom:110px; font-size:11px; }
   #btnDet { right:174px; bottom:30px; font-size:11px; background:rgba(255,40,40,.3); }
+  #btnPause { left:14px; top:186px; width:46px; height:46px; font-size:15px; letter-spacing:1px; }
   body.touch #btnDet.off { display:none; }
   /* ---------- оружейный магазин ---------- */
   #shop { background: radial-gradient(ellipse at top, rgba(60,20,20,.92), rgba(8,6,10,.97)); justify-content:flex-start; padding:18px 12px; overflow-y:auto; z-index:11; }
@@ -73,10 +114,10 @@
 <canvas id="game"></canvas>
 <div id="toast"></div>
 <div id="menu" class="overlay">
-  <div class="title">DOWNTOWN</div>
-  <div class="title title2">DIRTY MONEY</div>
+  <canvas id="logoCv" width="1000" height="270" aria-label="Downtown: Dirty Money"></canvas>
   <div class="subtitle">2D GTA • хаос • погони • деньги</div>
   <button class="btn" id="startBtn">ИГРАТЬ</button>
+  <div class="menuNote" id="menuNote"></div>
   <div class="controls">
     <span><b>WASD / стрелки</b></span><span>движение / вождение</span>
     <span><b>Shift</b></span><span>бег</span>
@@ -88,23 +129,41 @@
     <span><b>E у магазина</b></span><span>оружейный магазин (красная стрелка у края экрана)</span>
     <span><b>Буква-маркер</b></span><span>сюжетная миссия (В — Винни, Р — Рико, М — Мама Роза)</span>
     <span><b>Y / N, J</b></span><span>ответить / сбросить звонок, попросить работу</span>
-    <span><b>P</b></span><span>пауза</span>
+    <span><b>P / Esc</b></span><span>пауза и сохранения</span>
     <span><b>M</b></span><span>звук вкл/выкл</span>
   </div>
   <div style="color:#90a4ae;margin-top:14px;font-size:13px">Работай на боссов, воюй с бандами, уходи от полиции и грабь банк. Ночью и в ливень — особенно осторожно!</div>
-  <div style="color:#5f6b75;margin-top:8px;font-size:11px;letter-spacing:1px">v0.2.0-alpha</div>
+  <div style="color:#90a4ae;margin-top:10px;font-size:13px">▶ <a class="ytLink" href="https://youtube.com/playlist?list=PLO6FaONCZMtE" target="_blank" rel="noopener">Прохождение сюжета на YouTube</a></div>
+  <div style="color:#5f6b75;margin-top:8px;font-size:11px;letter-spacing:1px">v0.3.0-test<span class="expTag">ЭКСПЕРИМЕНТАЛЬНАЯ</span></div>
 </div>
 <div id="endScreen" class="overlay hidden">
   <div id="endTitle">WASTED</div>
   <div id="endStats"></div>
   <button class="btn" id="restartBtn">ЕЩЁ РАЗ (R)</button>
 </div>
-<div id="pauseScreen" class="overlay hidden">ПАУЗА</div>
+<div id="pauseScreen" class="overlay hidden">
+  <canvas class="logoMini" id="logoPause" width="1000" height="270"></canvas>
+  <div class="pauseLbl">ПАУЗА</div>
+  <div class="menuCol">
+    <button class="btn" id="pResume">ПРОДОЛЖИТЬ</button>
+    <button class="btn btn2" id="pSaves">СОХРАНЕНИЯ</button>
+    <button class="btn btn2" id="pMenu">ГЛАВНОЕ МЕНЮ</button>
+  </div>
+  <div class="menuNote" id="pauseNote"></div>
+</div>
+<div id="savesScreen" class="overlay hidden">
+  <canvas class="logoMini" id="logoSaves" width="1000" height="270"></canvas>
+  <div class="savesTitle" id="savesTitle">ВЫБЕРИ СЛОТ</div>
+  <div class="savesHint" id="savesHint"></div>
+  <div id="slotList"></div>
+  <button class="btn btn2 btnS" id="savesBack">НАЗАД (Esc)</button>
+</div>
 <div class="touchBtn" id="btnEnter">E</div>
 <div class="touchBtn" id="btnBrake">РУЧ</div>
 <div class="touchBtn" id="btnFire">ОГОНЬ</div>
 <div class="touchBtn" id="btnWeapon">ОРУЖ.</div>
 <div class="touchBtn off" id="btnDet">ВЗРЫВ</div>
+<div class="touchBtn" id="btnPause">II</div>
 <div id="shop" class="overlay hidden">
   <div class="shopHead">
     <div class="shopLogo">ОРУЖЕЙНАЯ «СВИНЕЦ»<small>СТВОЛЫ • ВЗРЫВЧАТКА • БРОНЯ</small></div>
@@ -130,8 +189,113 @@ function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w
 function starPath(g, cx, cy, r, rot) { g.beginPath(); for (let i = 0; i < 10; i++) { const rad = i % 2 === 0 ? r : r * 0.45; const a = rot + i * Math.PI / 5; const x = cx + Math.cos(a) * rad, y = cy + Math.sin(a) * rad; i === 0 ? g.moveTo(x, y) : g.lineTo(x, y); } g.closePath(); }
 
 // ================= ЗВУК (WebAudio, синтез) =================
+// ================= МУЗЫКА ИЗ КОНЦОВКИ РОЛИКОВ (порт video/tools/music.js) =================
+// Тот же синт-хип-хоп в ля миноре, что звучит на итогах миссии в роликах: 808-бас, пэд, арпеджио, лид.
+// В игре — финальный оборот «lift»-секции, укороченный до ровно 5 секунд (2 такта при 96 BPM: G → Am).
+const OutroMusic = (() => {
+  const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+  let sd = 1;
+  const rnd = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+  let NB = null;
+  const nb = ctx => { if (NB && NB.sampleRate === ctx.sampleRate) return NB; const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = rnd() * 2 - 1; return (NB = b); };
+  function env(g, t, a, peak, dec, sus) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(Math.max(0.0001, sus || 0.0001), t + a + dec); }
+  function kick(ctx, out, t, v) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+    env(g, t, 0.003, 0.9 * v, 0.38); o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.45);
+    const c = ctx.createBufferSource(); c.buffer = nb(ctx); const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 2500;
+    const cg = ctx.createGain(); env(cg, t, 0.001, 0.12 * v, 0.02); c.connect(f); f.connect(cg); cg.connect(out); c.start(t, rnd()); c.stop(t + 0.05);
+  }
+  function hat(ctx, out, t, v, open) {
+    const n = ctx.createBufferSource(); n.buffer = nb(ctx);
+    const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7800;
+    const g = ctx.createGain(); env(g, t, 0.001, 0.13 * v, open ? 0.22 : 0.045); n.connect(f); f.connect(g); g.connect(out); n.start(t, rnd()); n.stop(t + 0.3);
+  }
+  function bass808(ctx, out, t, midi, len, v) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), sh = ctx.createWaveShaper();
+    const curve = new Float32Array(256); for (let i = 0; i < 256; i++) curve[i] = Math.tanh((i / 128 - 1) * 2.2); sh.curve = curve;
+    o.frequency.setValueAtTime(mtof(midi + 12), t); o.frequency.exponentialRampToValueAtTime(mtof(midi), t + 0.06);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5 * v, t + 0.01); g.gain.setValueAtTime(0.5 * v, t + len * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(sh); sh.connect(g); g.connect(out); o.start(t); o.stop(t + len + 0.05);
+  }
+  function pad(ctx, out, t, notes, len, v) {
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(700, t); f.frequency.linearRampToValueAtTime(1500, t + len * 0.5); f.frequency.linearRampToValueAtTime(800, t + len); f.Q.value = 2;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.05 * v, t + 0.5); g.gain.setValueAtTime(0.05 * v, t + len - 0.25); g.gain.linearRampToValueAtTime(0.0001, t + len + 0.1);
+    f.connect(g); g.connect(out);
+    for (const n of notes) for (const det of [-9, 0, 8]) {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mtof(n); o.detune.value = det;
+      let node = o; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = det / 12; o.connect(p); node = p; }
+      node.connect(f); o.start(t); o.stop(t + len + 0.15);
+    }
+  }
+  function pluck(ctx, out, t, midi, v, pan) {
+    const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = mtof(midi);
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(3200, t); f.frequency.exponentialRampToValueAtTime(400, t + 0.18); f.Q.value = 4;
+    const g = ctx.createGain(); env(g, t, 0.003, 0.07 * v, 0.22);
+    o.connect(f); f.connect(g);
+    if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan || 0; g.connect(p); p.connect(out); } else g.connect(out);
+    o.start(t); o.stop(t + 0.3);
+  }
+  function lead(ctx, out, t, midi, len, v) {
+    const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = mtof(midi);
+    const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = mtof(midi + 12);
+    const vib = ctx.createOscillator(), vg = ctx.createGain(); vib.frequency.value = 5.5; vg.gain.value = 4; vib.connect(vg); vg.connect(o.frequency);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09 * v, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    const g2 = ctx.createGain(); g2.gain.value = 0.3;
+    o.connect(g); o2.connect(g2); g2.connect(g); g.connect(out);
+    for (const x of [o, o2, vib]) { x.start(t); x.stop(t + len + 0.05); }
+  }
+  // монтажные SFX карточки «Миссия выполнена»: удар, касса, тики строк статистики
+  function impact(ctx, out, t, v) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(30, t + 1.2);
+    env(g, t, 0.005, 0.8 * v, 1.6); o.connect(g); g.connect(out); o.start(t); o.stop(t + 1.8);
+    const n = ctx.createBufferSource(); n.buffer = nb(ctx); const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(5000, t); f.frequency.exponentialRampToValueAtTime(200, t + 1);
+    const sg = ctx.createGain(); env(sg, t, 0.002, 0.45 * v, 1.1); n.connect(f); f.connect(sg); sg.connect(out); n.start(t, rnd()); n.stop(t + 1.3);
+  }
+  function cash(ctx, out, t, v) {
+    [1318, 1760, 2637].forEach((fr, i) => { const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = fr; const g = ctx.createGain(); env(g, t + i * 0.07, 0.002, 0.12 * v, 0.5); o.connect(g); g.connect(out); o.start(t + i * 0.07); o.stop(t + i * 0.07 + 0.6); });
+  }
+  function tick(ctx, out, t, v) {
+    const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = 1800;
+    const g = ctx.createGain(); env(g, t, 0.001, 0.06 * v, 0.03); o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.05);
+  }
+  const BASS = { 57: 33, 55: 31 };
+  // финал «lift»-секции концовки роликов: { pad 1, arp .5, lead .6, kick 1, bass 1, hat .6 }
+  const SEC = { pad: 1, arp: 0.5, lead: 0.6, kick: 1, bass: 1, hat: 0.6 };
+  const PROG = [[55, 59, 62], [57, 60, 64]];        // G → Am
+  const BPM = 96, LEN = 4 * 2 * 60 / BPM;            // 2 такта = 5.0 с
+  function play(ctx, out, t0, rows) {
+    sd = 17;
+    const beat = 60 / BPM, bar = beat * 4, st = beat / 4;
+    const bus = ctx.createGain(); bus.connect(out);
+    const dl = ctx.createDelay(1); dl.delayTime.value = beat * 0.75; const fb = ctx.createGain(); fb.gain.value = 0.32; const dg = ctx.createGain(); dg.gain.value = 0.35;
+    dl.connect(fb); fb.connect(dl); dl.connect(dg); dg.connect(bus);
+    const mel = ctx.createGain(); mel.connect(bus); mel.connect(dl);
+    const scale = [57, 60, 62, 64, 67, 69, 72, 74, 76]; let li = 3;
+    for (let b = 0; b < PROG.length; b++) {
+      const ch = PROG[b], tb = t0 + b * bar;
+      pad(ctx, mel, tb, ch, bar, SEC.pad);
+      for (let k = 0; k < 16; k++) {
+        const ts = tb + k * st + (k % 2 ? st * 0.08 : 0);
+        const kp = b % 2 ? [0, 3, 8, 10] : [0, 7, 10];
+        if (kp.includes(k)) { kick(ctx, bus, ts, SEC.kick); const nx = kp.find(q => q > k); bass808(ctx, bus, ts, BASS[ch[0]], ((nx === undefined ? 16 : nx) - k) * st, SEC.bass); }
+        if (k % 2 === 0 || (b === 1 && k >= 12)) hat(ctx, bus, ts, SEC.hat * (k % 4 === 2 ? 1 : 0.6), k === 14 && b === 1);
+        const seq = [0, 1, 2, 1, 0, 2, 1, 2]; pluck(ctx, mel, ts, ch[seq[k % 8]] + (k >= 8 ? 12 : 0), SEC.arp, k % 2 ? 0.35 : -0.35);
+        if (k % 2 === 0 && (b === 0 || k < 8) && rnd() < 0.62) {
+          li = Math.max(0, Math.min(scale.length - 1, li + Math.floor(rnd() * 5) - 2)); let n = scale[li]; if (k === 0) n = ch[0] + 12;
+          lead(ctx, mel, ts, n, st * (rnd() < 0.3 ? 4 : 2), SEC.lead);
+        }
+      }
+    }
+    impact(ctx, out, t0 + 0.05, 0.7); cash(ctx, out, t0 + 0.4, 1);
+    for (let i = 0; i < (rows || 0); i++) tick(ctx, out, t0 + 0.6 + i * 0.28, 1);
+  }
+  return { play, LEN };
+})();
+
 const Snd = {
-  ctx: null, master: null, muted: false, _nb: null,
+  ctx: null, master: null, muted: false, _nb: null, musicVol: 0.42,
   engineOsc: null, engineGain: null, skidGain: null, sirenOsc: null, sirenGain: null, sirenT: 0,
   engineLevel: 0, skidLevel: 0, sirenLevel: 0,
   init() {
@@ -351,9 +515,20 @@ const Snd = {
   },
   phone() { for (let k = 0; k < 3; k++) setTimeout(() => { this.tone(1320, 0.07, 'square', 0.045, null, true); this.tone(1760, 0.07, 'square', 0.03, null, true); }, k * 90); },
   missionStart() { [392, 523, 659].forEach((f, i) => setTimeout(() => this.tone(f, 0.5, 'triangle', 0.08, null, true), i * 90)); },
-  missionPass() {
-    [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.tone(f, 0.35, 'square', 0.05, null, true), i * 110));
-    setTimeout(() => { for (const f of [523, 659, 784, 1047]) this.tone(f, 1.2, 'triangle', 0.06, null, true); }, 470);
+  // «Миссия выполнена»: музыка из концовки роликов, ровно 5 секунд; мир на это время приглушается
+  missionPass(rows) {
+    if (!this.ctx || this.muted) return;
+    const ctx = this.ctx, t0 = ctx.currentTime + 0.03, END = OutroMusic.LEN, v = this.musicVol;
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t0); out.gain.exponentialRampToValueAtTime(v, t0 + 0.04);
+    out.gain.setValueAtTime(v, t0 + END - 0.9); out.gain.linearRampToValueAtTime(0.0001, t0 + END);
+    out.connect(this.master);
+    OutroMusic.play(ctx, out, t0, rows);
+    this.sfx.gain.setTargetAtTime(0.45, t0, 0.15);
+    setTimeout(() => {
+      try { out.disconnect(); } catch (e) { /* уже отключено */ }
+      if (gameState !== 'dying' && gameState !== 'respawn') this.sfx.gain.setTargetAtTime(1, this.ctx.currentTime, 0.4);
+    }, END * 1000 + 120);
   },
   missionFail() { [392, 330, 262, 196].forEach((f, i) => setTimeout(() => this.tone(f, 0.45, 'triangle', 0.09, f * 0.97, true), i * 170)); },
   checkpoint() { this.tone(880, 0.08, 'square', 0.06, null, true); setTimeout(() => this.tone(1320, 0.14, 'square', 0.06, null, true), 70); },
@@ -399,6 +574,8 @@ addEventListener('keydown', e => {
   if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
   Snd.init();
   if (k === 'm') { Snd.muted = !Snd.muted; toast(Snd.muted ? 'Звук выключен' : 'Звук включён'); }
+  if (savesMode) { savesKey(k, e); return; }
+  if (k === 'enter' && passCard && gameState === 'playing' && !e.repeat) { passCard.t = Math.max(passCard.t, passCard.dur - 0.45); return; }
   if (gameState === 'shop') { if (k === 'escape' || (k === 'e' && !e.repeat)) closeShop(); return; }
   if (gameState === 'dialog') { if (['enter', ' ', 'e', 'escape'].includes(k) && !e.repeat) advanceDialog(); return; }
   if (k === 'p' || k === 'escape') togglePause();
@@ -412,7 +589,7 @@ addEventListener('keydown', e => {
     if (k === 'j' && !e.repeat) requestJob();
   }
   if (k === 'r' && (gameState === 'wasted' || gameState === 'busted')) restart();
-  if (k === 'enter' && gameState === 'menu') startGame();
+  if (k === 'enter' && gameState === 'menu' && !e.repeat) startGame();
   if (k === 'enter' && (gameState === 'wasted' || gameState === 'busted')) restart();
   if (k === 'e' && !e.repeat) tryEnterExit();
 });
@@ -1460,6 +1637,7 @@ function damagePlayer(dmg) {
 }
 function explode(x, y, radius, byPlayer) {
   radius = radius || 90;
+  if (mission) mission.booms = (mission.booms || 0) + 1;
   spawnParticles(x, y, 26, { type: 'fire', color: '#ff6b35', spMin: 40, spMax: 260, lifeMin: 0.2, lifeMax: 0.6, sMin: 6, sMax: 16 });
   spawnParticles(x, y, 18, { type: 'smoke', color: '#555555', spMin: 20, spMax: 120, lifeMin: 0.6, lifeMax: 1.6, sMin: 10, sMax: 22 });
   spawnParticles(x, y, 20, { type: 'spark', color: '#ffd700', spMin: 150, spMax: 420, lifeMin: 0.2, lifeMax: 0.7, sMin: 2, sMax: 4, grav: 300 });
@@ -2920,6 +3098,7 @@ function closeShop() {
   document.getElementById('shop').classList.add('hidden');
   gameState = 'playing'; mouse.down = false;
   Snd.doorWhoosh();
+  autosave();
 }
 let shopTab = 'all';
 const fmt$ = v => '$' + v.toLocaleString('ru-RU');
@@ -3043,6 +3222,7 @@ function cancelEnter() {
 }
 function finishEnter() {
   const A = player.anim, c = A.car;
+  if (mission) mission.jacks = (mission.jacks || 0) + 1;
   if (c.type === 'police') { addCrime(1); toast('Угон полицейской машины!'); }
   else if (A.look) { addCrime(1); toast('Угон автомобиля!'); }
   for (const rb of roadblocks) rb.cars = rb.cars.filter(q => q !== c);
@@ -4004,7 +4184,7 @@ function render() {
   ctx.restore();
   drawRainScreen();
   drawCinematic();
-  if (gameState === 'playing' || gameState === 'paused') drawHUD();
+  if (gameState === 'playing' || gameState === 'paused') { drawHUD(); drawPassCard(); drawSaveFlash(); }
   if (gameState === 'dialog') drawDialog();
   if (touchMove.active) {
     ctx.globalAlpha = 0.25; ctx.fillStyle = '#ffffff';
@@ -4394,22 +4574,22 @@ function gameOver(kind) {
   if (gameState !== 'playing') return;
   startDeath(kind);   // WASTED и BUSTED — кинематографичные сцены с возрождением
 }
+// «Играть» в главном меню всегда открывает меню сохранений: новый игрок выбирает слот, вернувшийся — продолжает
 function startGame() {
-  Snd.init(); Snd.click();
-  document.getElementById('menu').classList.add('hidden');
-  gameState = 'playing';
-  hintT = 14;
+  Snd.init();
+  if (gameState === 'menu') openSaves('menu');
 }
 function restart() {
   document.getElementById('endScreen').classList.add('hidden');
+  if (curSlot && readSlot(curSlot)) { loadSlot(curSlot); return; }
   initGame();
   gameState = 'playing';
   hintT = 14;
   Snd.init(); Snd.click();
 }
 function togglePause() {
-  if (gameState === 'playing') { gameState = 'paused'; document.getElementById('pauseScreen').classList.remove('hidden'); }
-  else if (gameState === 'paused') { gameState = 'playing'; document.getElementById('pauseScreen').classList.add('hidden'); }
+  if (gameState === 'playing') { gameState = 'paused'; mouse.down = false; updatePauseNote(); document.getElementById('pauseScreen').classList.remove('hidden'); Snd.click(); }
+  else if (gameState === 'paused') { closeSaves(); gameState = 'playing'; document.getElementById('pauseScreen').classList.add('hidden'); Snd.click(); }
 }
 function initGame() {
   player = makePlayer();
@@ -4981,7 +5161,7 @@ function drawDistrictHUD() {
 // Награда — деньги и репутация; ранг растёт и поднимает оплату подработок.
 let garage = null, bank = null;
 let story = { ch: 0, rep: 0, done: false };
-let mission = null, dialog = null, mBanner = null, routePts = [], routeT = 0;
+let mission = null, dialog = null, mBanner = null, routePts = [], routeT = 0, passCard = null;
 let phone = { ring: null, t: 0, cd: 45 }, markerLock = false;
 const REP_RANKS = [[0, 'Новичок'], [150, 'Шестёрка'], [450, 'Бегунок'], [900, 'Свой человек'], [1600, 'Авторитет'], [3000, 'Легенда района']];
 function repRank() { let k = 0; for (let i = 0; i < REP_RANKS.length; i++) if (story.rep >= REP_RANKS[i][0]) k = i; return k; }
@@ -5025,10 +5205,281 @@ const SIDE_JOBS = {
   rosa: [{ type: 'turf', title: 'Зачистка района' }, { type: 'deliver', title: 'Передача для Роз' }],
 };
 
-function loadStory() {
-  try { const s = JSON.parse(localStorage.getItem('ddm_story') || 'null'); if (s && typeof s.ch === 'number') story = { ch: clamp(s.ch, 0, STORY.length), rep: s.rep || 0, done: !!s.done }; } catch (e) { /* без сохранения */ }
+// сюжет теперь живёт в слоте сохранения; при новой игре — с начала
+function loadStory() { story = { ch: 0, rep: 0, done: false }; }
+function saveStory() { autosave(); }
+
+// =====================================================================
+// ================= v0.3-test: СОХРАНЕНИЯ ПО СЛОТАМ ====================
+// =====================================================================
+// 3 слота в localStorage (ddm_slot_1..3). Сохраняются деньги, сюжет, репутация, оружие и патроны,
+// броня, статистика, время в игре, часы и погода, карта районов банд и место, где стоит игрок.
+// Автосохранение: после миссии (успех / провал), после магазина, раз в 45 с без задания и при уходе со страницы.
+const SLOTS = 3;
+let curSlot = null, autoT = 0, saveFlash = 0, lastSaveAt = 0;
+const slotKey = n => 'ddm_slot_' + n;
+function readSlot(n) { try { const d = JSON.parse(localStorage.getItem(slotKey(n)) || 'null'); return d && d.v ? d : null; } catch (e) { return null; } }
+function lastSlot() { try { return +localStorage.getItem('ddm_last_slot') || 0; } catch (e) { return 0; } }
+function anySaves() { for (let n = 1; n <= SLOTS; n++) if (readSlot(n)) return true; return false; }
+// прогресс из v0.2 (ddm_story) переносится в слот 1, чтобы ничего не потерялось
+function migrateLegacy() {
+  try {
+    if (localStorage.getItem('ddm_migrated')) return;
+    const s = JSON.parse(localStorage.getItem('ddm_story') || 'null');
+    if (s && typeof s.ch === 'number' && !anySaves()) {
+      localStorage.setItem(slotKey(1), JSON.stringify({ v: 1, savedAt: Date.now(), playTime: 0, money: 0, story: { ch: clamp(s.ch, 0, STORY.length), rep: s.rep || 0, done: !!s.done }, legacy: true }));
+      localStorage.setItem('ddm_last_slot', '1');
+    }
+    localStorage.setItem('ddm_migrated', '1');
+  } catch (e) { /* без localStorage */ }
 }
-function saveStory() { try { localStorage.setItem('ddm_story', JSON.stringify(story)); } catch (e) { /* ignore */ } }
+function makeSave() {
+  const ammo = {};
+  for (const id in player.ammo) ammo[id] = player.ammo[id] === Infinity ? -1 : Math.round(player.ammo[id]);
+  const P = player.state === 'driving' && player.car ? player.car : player;
+  return {
+    v: 1, savedAt: Date.now(), playTime: Math.round(playTime), money: Math.round(money),
+    story: { ch: story.ch, rep: story.rep, done: !!story.done },
+    weapon: player.weapon, ammo, armor: Math.round(player.armor || 0),
+    stats: Object.assign({}, stats), clock: Math.round(clockMin), weather: weather.kind,
+    turf: turf.map(col => col.slice()), pos: { x: Math.round(P.x), y: Math.round(P.y) },
+  };
+}
+function writeSlot(n, quiet) {
+  if (!n) return false;
+  try {
+    localStorage.setItem(slotKey(n), JSON.stringify(makeSave()));
+    localStorage.setItem('ddm_last_slot', String(n));
+    lastSaveAt = Date.now(); autoT = 0;
+    if (!quiet) saveFlash = 1.8;
+    return true;
+  } catch (e) { toast('Не удалось сохранить: хранилище браузера недоступно'); return false; }
+}
+function autosave(quiet) {
+  if (!curSlot || !player || !stats) return;
+  if (gameState === 'dying' || gameState === 'respawn' || gameState === 'menu') return;
+  writeSlot(curSlot, quiet);
+}
+function freeSpot(x, y) {
+  if (!(x > 40 && y > 40 && x < WORLD - 40 && y < WORLD - 40)) return false;
+  return !buildings.some(B => x > B.x - 16 && x < B.x + B.w + 16 && y > B.y - 16 && y < B.y + B.h + 16);
+}
+function applySave(d) {
+  money = d.money || 0;
+  story = d.story ? { ch: clamp(d.story.ch | 0, 0, STORY.length), rep: d.story.rep || 0, done: !!d.story.done } : { ch: 0, rep: 0, done: false };
+  playTime = d.playTime || 0;
+  if (d.ammo) {
+    player.ammo = { fists: Infinity };
+    for (const id in d.ammo) if (WEAPON_BY_ID[id]) player.ammo[id] = d.ammo[id] < 0 ? Infinity : d.ammo[id];
+    if (player.ammo.pistol === undefined && Object.keys(player.ammo).length === 1) player.ammo.pistol = 90;
+  }
+  if (d.weapon && player.ammo[d.weapon] !== undefined) player.weapon = d.weapon;
+  player.armor = d.armor || 0;
+  if (d.stats) Object.assign(stats, d.stats);
+  if (typeof d.clock === 'number') clockMin = d.clock;
+  if (d.weather) { weather.kind = d.weather; weather.target = weather.rainK = d.weather === 'clear' ? 0 : d.weather === 'rain' ? 0.7 : 1; }
+  if (Array.isArray(d.turf) && d.turf.length === turf.length) for (let i = 0; i < turf.length; i++) if (Array.isArray(d.turf[i]) && d.turf[i].length === turf[i].length) turf[i] = d.turf[i].slice();
+  let sp = d.pos && freeSpot(d.pos.x, d.pos.y) ? d.pos : null;
+  if (!sp) { const g = contactPos('vinnie'); sp = { x: g.x, y: g.y + 30 }; }
+  player.x = sp.x; player.y = sp.y;
+  cam.x = player.x - viewW / 2; cam.y = player.y - viewH / 2;
+  markerLock = true;
+}
+function fmtPlay(sec) { sec = Math.max(0, Math.floor(sec || 0)); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60; return h ? h + ' ч ' + m + ' мин' : m + ' мин'; }
+function fmtDate(ts) { const d = new Date(ts); const p = v => String(v).padStart(2, '0'); return p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + d.getFullYear() + ', ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+function slotSummary(d) {
+  const ch = d.story ? d.story.ch : 0, done = d.story && d.story.done;
+  const next = !done && STORY[ch] ? STORY[ch] : null;
+  return {
+    title: done ? 'Сюжет пройден — город твой' : 'Глава ' + (ch + 1) + ' из ' + STORY.length + ' • «' + (next ? next.title : '') + '»',
+    prog: done ? 1 : ch / STORY.length,
+    rank: REP_RANKS[REP_RANKS.reduce((a, r, i) => (d.story && d.story.rep >= r[0] ? i : a), 0)][1],
+  };
+}
+
+// ---------- меню сохранений ----------
+let savesMode = null, savesSel = 0, savesConfirm = null;
+function openSaves(mode) {
+  savesMode = mode; savesConfirm = null;
+  const ls = lastSlot();
+  savesSel = mode === 'pause' && curSlot ? curSlot - 1 : ls ? ls - 1 : 0;
+  if (mode === 'menu' && !anySaves()) savesSel = 0;
+  document.getElementById('savesTitle').textContent = mode === 'pause' ? 'СОХРАНЕНИЯ' : anySaves() ? 'ВЫБЕРИ СОХРАНЕНИЕ' : 'ВЫБЕРИ СЛОТ';
+  document.getElementById('savesHint').textContent = mode === 'pause'
+    ? 'Сохрани игру в любой слот или загрузи другой. Начатое задание не сохраняется — его можно взять снова у маркера.'
+    : anySaves() ? 'Продолжи с сохранения или начни новую игру в пустом слоте. ↑ ↓ — выбор, Enter — играть.'
+    : 'Новая игра: выбери слот, в который будет сохраняться прогресс. Игра сохраняется сама после каждой миссии.';
+  buildSlots();
+  document.getElementById('savesScreen').classList.remove('hidden');
+  Snd.click();
+}
+function closeSaves() {
+  if (!savesMode) return;
+  document.getElementById('savesScreen').classList.add('hidden');
+  savesMode = null; savesConfirm = null;
+  if (gameState === 'paused') updatePauseNote();
+}
+function slotButton(box, label, cls, fn) {
+  const b = document.createElement('button'); b.textContent = label; b.className = cls;
+  b.addEventListener('click', e => { e.stopPropagation(); fn(b); });
+  box.appendChild(b); return b;
+}
+function confirmThen(key, b, label, fn) {
+  if (savesConfirm === key) { savesConfirm = null; fn(); return; }
+  savesConfirm = key; b.textContent = label; b.classList.add('warn'); Snd.error();
+  setTimeout(() => { if (savesConfirm === key) { savesConfirm = null; buildSlots(); } }, 3000);
+}
+function buildSlots() {
+  const list = document.getElementById('slotList'); list.innerHTML = '';
+  for (let n = 1; n <= SLOTS; n++) {
+    const d = readSlot(n), el = document.createElement('div');
+    el.className = 'slot' + (d ? '' : ' empty') + (savesSel === n - 1 ? ' sel' : '');
+    const num = document.createElement('div'); num.className = 'slotNum'; num.textContent = n; el.appendChild(num);
+    const info = document.createElement('div'); info.className = 'slotInfo';
+    if (d) {
+      const S = slotSummary(d);
+      info.innerHTML = '<div class="slotTitle"></div><div class="slotLine"><b></b> • <i></i> • <span class="pt"></span></div><div class="slotLine dt"></div><div class="slotBar"><u></u></div>';
+      info.querySelector('.slotTitle').textContent = S.title;
+      info.querySelector('b').textContent = fmt$(d.money || 0);
+      info.querySelector('i').textContent = S.rank;
+      info.querySelector('.pt').textContent = 'в игре ' + fmtPlay(d.playTime);
+      info.querySelector('.dt').textContent = (d.legacy ? 'перенесено из v0.2 • ' : 'сохранено ') + fmtDate(d.savedAt);
+      info.querySelector('u').style.width = Math.round(S.prog * 100) + '%';
+    } else {
+      info.innerHTML = '<div class="slotTitle">Пустой слот</div><div class="slotLine"></div>';
+      info.querySelector('.slotLine').textContent = savesMode === 'pause' ? 'Сохрани сюда текущую игру' : 'Новая игра с начала истории';
+    }
+    el.appendChild(info);
+    if (savesMode === 'pause' && curSlot === n) { const tg = document.createElement('div'); tg.className = 'slotTag'; tg.textContent = 'ТЕКУЩИЙ'; el.appendChild(tg); }
+    else if (savesMode === 'menu' && d && lastSlot() === n) { const tg = document.createElement('div'); tg.className = 'slotTag'; tg.textContent = 'ПОСЛЕДНИЙ'; el.appendChild(tg); }
+    const box = document.createElement('div'); box.className = 'slotBtns';
+    if (savesMode === 'menu') {
+      if (d) {
+        slotButton(box, 'ПРОДОЛЖИТЬ', 'sMain', () => loadSlot(n));
+        slotButton(box, 'Удалить', 'sDel', b => confirmThen('del' + n, b, 'Точно удалить?', () => { try { localStorage.removeItem(slotKey(n)); } catch (e) { /* */ } buildSlots(); toast('Слот ' + n + ' удалён'); }));
+      } else slotButton(box, 'НОВАЯ ИГРА', 'sMain', () => newGame(n));
+    } else {
+      slotButton(box, curSlot === n ? 'СОХРАНИТЬ' : 'СОХРАНИТЬ СЮДА', 'sMain', b => {
+        const go = () => { curSlot = n; if (writeSlot(n)) { Snd.chime(); toast('Игра сохранена в слот ' + n); } buildSlots(); };
+        if (d && curSlot !== n) confirmThen('save' + n, b, 'Перезаписать?', go); else go();
+      });
+      if (d && curSlot !== n) slotButton(box, 'ЗАГРУЗИТЬ', 'sAlt', () => { autosave(true); loadSlot(n); });
+    }
+    el.appendChild(box);
+    el.addEventListener('click', () => { if (savesSel !== n - 1) { savesSel = n - 1; buildSlots(); return; } const b = box.querySelector('button'); if (b) b.click(); });
+    list.appendChild(el);
+  }
+}
+function savesKey(k, e) {
+  if (k === 'escape') { closeSaves(); Snd.click(); return; }
+  if (k === 'arrowdown' || k === 's') { savesSel = (savesSel + 1) % SLOTS; buildSlots(); Snd.click(); }
+  if (k === 'arrowup' || k === 'w') { savesSel = (savesSel + SLOTS - 1) % SLOTS; buildSlots(); Snd.click(); }
+  if (k === 'enter' && !e.repeat) { const el = document.getElementById('slotList').children[savesSel]; const b = el && el.querySelector('.slotBtns button'); if (b) b.click(); }
+  if (k === 'delete' && savesMode === 'menu') { const el = document.getElementById('slotList').children[savesSel]; const b = el && el.querySelector('.sDel'); if (b) b.click(); }
+}
+function hideMenus() {
+  for (const id of ['menu', 'pauseScreen', 'savesScreen', 'endScreen']) document.getElementById(id).classList.add('hidden');
+  savesMode = null;
+}
+function newGame(n) {
+  curSlot = n;
+  initGame();
+  hideMenus();
+  gameState = 'playing'; hintT = 14;
+  writeSlot(n, true);
+  Snd.init(); Snd.click();
+  toast('Новая игра • слот ' + n);
+}
+function loadSlot(n) {
+  const d = readSlot(n); if (!d) return;
+  curSlot = n;
+  initGame();
+  applySave(d);
+  hideMenus();
+  gameState = 'playing'; hintT = d.legacy ? 8 : 0;
+  try { localStorage.setItem('ddm_last_slot', String(n)); } catch (e) { /* */ }
+  Snd.init(); Snd.click();
+  toast('Слот ' + n + ' загружен');
+}
+function toMainMenu() {
+  autosave(true);
+  hideMenus();
+  curSlot = null;
+  initGame();
+  gameState = 'menu';
+  document.getElementById('menu').classList.remove('hidden');
+  updateMenuNote(); logoStart = performance.now();
+}
+function updateMenuNote() {
+  const n = lastSlot(), d = n ? readSlot(n) : null;
+  document.getElementById('menuNote').textContent = d ? 'Последнее сохранение: слот ' + n + ' — ' + slotSummary(d).title : '';
+}
+function updatePauseNote() {
+  const el = document.getElementById('pauseNote');
+  if (!curSlot) { el.textContent = ''; return; }
+  const sec = lastSaveAt ? Math.round((Date.now() - lastSaveAt) / 1000) : null;
+  el.textContent = 'Слот ' + curSlot + (sec === null ? '' : ' • сохранено ' + (sec < 60 ? sec + ' с' : Math.round(sec / 60) + ' мин') + ' назад');
+}
+// значок «сохранено» в углу экрана
+function drawSaveFlash() {
+  if (saveFlash <= 0) return;
+  const a = clamp(saveFlash, 0, 1), x = viewW - 150, y = viewH - 112;
+  ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(0,0,0,0.55)'; rr(ctx, x, y, 132, 30, 8); ctx.fill();
+  ctx.fillStyle = '#7CFC00'; rr(ctx, x + 9, y + 7, 16, 16, 2); ctx.fill();
+  ctx.fillStyle = '#0b1205'; ctx.fillRect(x + 12, y + 8, 10, 5); ctx.fillRect(x + 12, y + 17, 10, 5);
+  ctx.fillStyle = '#ffffff'; ctx.font = '13px ' + LOGO_FONT; ctx.textAlign = 'left'; ctx.fillText('СОХРАНЕНО', x + 33, y + 20);
+  ctx.restore();
+}
+
+// ---------- логотип из роликов: DOWNTOWN + зелёная плашка DIRTY MONEY (порт titleLogo) ----------
+let logoStart = 0;
+function drawLogo(g, W, H, lt) {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+  const s = Math.min(W / 1000, H / 270);
+  g.save(); g.translate(W / 2, H / 2 - 4 * s); g.scale(s, s);
+  const word = 'DOWNTOWN';
+  g.font = '118px ' + LOGO_FONT; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+  let wsum = 0; const ws = []; for (const ch of word) { const w = g.measureText(ch).width + 6; ws.push(w); wsum += w; }
+  let x = -wsum / 2;
+  const shine = ((lt - 1.9) % 7) / 0.7;     // блик пробегает по буквам, повторяется каждые 7 с
+  for (let i = 0; i < word.length; i++) {
+    const q = clamp((lt - 0.15 - i * 0.055) / 0.35, 0, 1);
+    if (q > 0) {
+      const sc = lerp(2.4, 1, easeOut3(q));
+      g.save(); g.translate(x + ws[i] / 2, -10); g.scale(sc, sc); g.globalAlpha = q;
+      g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillText(word[i], -ws[i] / 2 + 5, 6);
+      if (lt > 1.9 && shine > 0 && shine < 1) {
+        const sx = lerp(-wsum * 0.7, wsum * 0.7, shine) - (x + ws[i] / 2), gr = g.createLinearGradient(sx - 70, 0, sx + 70, 0);
+        gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.5, '#ffe082'); gr.addColorStop(1, '#ffffff'); g.fillStyle = gr;
+      } else g.fillStyle = '#ffffff';
+      g.fillText(word[i], -ws[i] / 2, 0);
+      g.restore();
+    }
+    x += ws[i];
+  }
+  const q2 = clamp((lt - 0.75) / 0.45, 0, 1);
+  if (q2 > 0) {
+    g.save(); g.globalAlpha = q2; g.translate(lerp(260, 0, easeOut3(q2)), 64);
+    g.transform(1, 0, -0.18, 1, 0, 0);
+    g.font = '58px ' + LOGO_FONT;
+    const w2 = g.measureText('DIRTY MONEY').width;
+    g.fillStyle = 'rgba(0,0,0,0.5)'; rr(g, -w2 / 2 - 26 + 6, -50 + 7, w2 + 52, 66, 6); g.fill();
+    g.fillStyle = '#7CFC00'; rr(g, -w2 / 2 - 26, -50, w2 + 52, 66, 6); g.fill();
+    g.fillStyle = '#0b1205'; g.textAlign = 'center'; g.fillText('DIRTY MONEY', 0, 0);
+    g.restore();
+  }
+  g.restore();
+}
+function drawLogos() {
+  const lt = (performance.now() - logoStart) / 1000;
+  for (const [id, show] of [['logoCv', 'menu'], ['logoPause', 'pauseScreen'], ['logoSaves', 'savesScreen']]) {
+    const panel = document.getElementById(show);
+    if (!panel || panel.classList.contains('hidden')) continue;
+    const cv = document.getElementById(id); if (!cv || !cv.getContext) continue;
+    drawLogo(cv.getContext('2d'), cv.width, cv.height, id === 'logoCv' ? lt : 99);
+  }
+}
 function contactPos(id) {
   if (id === 'vinnie') return garage ? { x: garage.doorX + 64, y: garage.doorY + 22 } : { x: 400, y: 400 };
   if (id === 'rico') { const b = blockRect(2, 3); return { x: b.x + BLOCK - 13, y: b.y + BLOCK / 2 }; }
@@ -5199,6 +5650,7 @@ function startMission(def) {
     if (m.type === 'race') m.o = { cps: randi(7, 10), rivals: randi(2, 3), skill: clamp(0.84 + rk * 0.025, 0.84, 0.97) };
     if (m.type === 'turf') m.o = { gang: Math.random() < 0.5 ? 'skulls' : 'dragons', n: randi(5, 7) };
   }
+  m.maxW = wanted; m.booms = 0; m.jacks = 0;      // статистика для итоговой карточки
   mission = m;
   MT[m.type].start(m);
   Snd.missionStart();
@@ -5219,8 +5671,19 @@ function completeMission(m, extra) {
   cleanupMission(m); mission = null; markerLock = true;
   phone.cd = rand(35, 70);
   addFloater(player.x, player.y - 30, '+$' + pay, '#7CFC00');
-  mBanner = { text: 'МИССИЯ ВЫПОЛНЕНА', sub: '+$' + pay.toLocaleString('ru-RU') + '   •   +' + m.rep + ' репутации' + (extra && extra.note ? '   •   ' + extra.note : ''), col: '#ffd54f', t: 0, dur: 4, pass: true };
-  Snd.missionPass();
+  // итоговая карточка как в роликах: награда, репутация, время, розыск, взрывы / машины
+  const mw = Math.max(m.maxW || 0, wanted), tm = Math.floor(m.t0 || 0);
+  const rows = [
+    ['Награда', '+' + fmt$(pay), '#7CFC00'],
+    ['Репутация', '+' + m.rep, '#ffd54f'],
+    ['Время миссии', Math.floor(tm / 60) + ':' + String(tm % 60).padStart(2, '0')],
+    ['Максимальный розыск', mw ? mw + ' из 5' : 'чисто', mw >= 3 ? '#ff8a80' : '#ffffff'],
+    ['Взрывов / машин сменено', (m.booms || 0) + ' / ' + (m.jacks || 0)],
+  ];
+  if (extra && extra.note) rows.push(['Итог', extra.note, '#82b1ff']);
+  mBanner = null;
+  passCard = { t: 0, dur: OutroMusic.LEN, title: m.title, col: CONTACTS[m.giver] ? CONTACTS[m.giver].col : '#ffd54f', rows };
+  Snd.missionPass(rows.length);
   checkMilestones();
   const rk = repRank();
   if (m.story) {
@@ -5233,9 +5696,9 @@ function completeMission(m, extra) {
       const lines = def.outro.slice();
       if (story.done) lines.push(['me', 'Конец истории «Грязные деньги». Город твой — гуляй, хулигань, бери подработки по телефону (J).']);
       startDialog(lines);
-    }, 1600);
+    }, OutroMusic.LEN * 1000 + 250);
   } else saveStory();
-  if (repRank() > rk || (m.story && rk !== repRank())) setTimeout(() => toast('Новый ранг: ' + REP_RANKS[repRank()][1] + '! Оплата подработок выросла'), 4300);
+  if (repRank() > rk || (m.story && rk !== repRank())) setTimeout(() => toast('Новый ранг: ' + REP_RANKS[repRank()][1] + '! Оплата подработок выросла'), OutroMusic.LEN * 1000 + 600);
 }
 function failMission(m, reason) {
   cleanupMission(m); mission = null; markerLock = true;
@@ -5555,7 +6018,8 @@ function updateMissions(dt) {
   if (mBanner) { mBanner.t += dt; if (mBanner.t > mBanner.dur) mBanner = null; }
   if (garage) garage.door = clamp(garage.door + (garage.doorOpen ? dt * 2 : -dt * 1.2), 0, 1);
   updatePhone(dt);
-  if (mission) { MT[mission.type].update(mission, dt); mission && (mission.t0 = (mission.t0 || 0) + dt); }
+  if (passCard) { passCard.t += dt; if (passCard.t > passCard.dur) passCard = null; }
+  if (mission) { mission.maxW = Math.max(mission.maxW || 0, wanted); MT[mission.type].update(mission, dt); mission && (mission.t0 = (mission.t0 || 0) + dt); }
   else if (story.ch < STORY.length) {
     const def = STORY[story.ch], cp = contactPos(def.giver);
     // после миссии маркер срабатывает, только если отойти и вернуться
@@ -5789,9 +6253,61 @@ function drawDialog() {
   if (Math.floor(time * 2) % 2 || dialog.t * 45 < L[1].length) { ctx.font = 'bold 11px Arial'; ctx.fillStyle = '#90a4ae'; ctx.textAlign = 'right'; ctx.fillText((isTouch ? 'тап' : 'Enter / Space') + ' — дальше  ' + (dialog.i + 1) + '/' + dialog.lines.length, x + w - 14, y + h - 10); }
   ctx.textAlign = 'left';
 }
+// ---------- карточка «МИССИЯ ВЫПОЛНЕНА» — порт CARDS.passed из монтажа роликов ----------
+const easeOut3 = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+const easeBack = t => { t = clamp(t, 0, 1); const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+const LOGO_FONT = '"Russo One", "Arial Black", Arial, sans-serif';
+function spacedText(g, text, x, y, sp) {
+  let w = 0; for (const ch of text) w += g.measureText(ch).width + sp; w -= sp;
+  let cx = x - w / 2; const a0 = g.textAlign; g.textAlign = 'left';
+  for (const ch of text) { g.fillText(ch, cx, y); cx += g.measureText(ch).width + sp; }
+  g.textAlign = a0;
+}
+function drawPassCard() {
+  const P = passCard; if (!P) return;
+  const lt = P.t, fade = clamp((P.dur - lt) / 0.45, 0, 1);
+  const k = clamp(Math.min(viewW / 1000, viewH / 700), 0.5, 1.15);
+  ctx.save();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // фон: виньетка и затемнение (в роликах — размытый кадр)
+  ctx.globalAlpha = fade * clamp(lt / 0.25, 0, 1);
+  const gr = ctx.createRadialGradient(viewW / 2, viewH / 2, Math.min(viewW, viewH) * 0.2, viewW / 2, viewH / 2, Math.max(viewW, viewH) * 0.75);
+  gr.addColorStop(0, 'rgba(5,7,12,0.45)'); gr.addColorStop(1, 'rgba(0,0,0,0.88)');
+  ctx.fillStyle = gr; ctx.fillRect(0, 0, viewW, viewH);
+  // вспышка-переход
+  if (lt < 0.3) { ctx.globalAlpha = (1 - lt / 0.3) * 0.6; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, viewW, viewH); }
+  const rows = P.rows, top = -((rows.length * 52 + 110) / 2);
+  ctx.translate(viewW / 2, viewH / 2); ctx.scale(k, k);
+  // заголовок: влетает с масштабом 2.6 → 1 и «отскоком», чуть наклонён
+  const q = clamp(lt / 0.35, 0, 1), sc = lerp(2.6, 1, easeBack(q));
+  ctx.save(); ctx.translate(0, top + 40); ctx.rotate(-0.04); ctx.scale(sc, sc); ctx.globalAlpha = q * fade;
+  ctx.font = '64px ' + LOGO_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText('МИССИЯ ВЫПОЛНЕНА', 4, 4);
+  ctx.fillStyle = '#ffd54f'; ctx.fillText('МИССИЯ ВЫПОЛНЕНА', 0, 0);
+  ctx.restore();
+  // название миссии
+  const qt = easeOut3((lt - 0.3) / 0.4);
+  if (qt > 0) {
+    ctx.globalAlpha = qt * fade; ctx.font = '20px ' + LOGO_FONT; ctx.fillStyle = P.col; ctx.textAlign = 'center';
+    spacedText(ctx, '«' + P.title.toUpperCase() + '»', 0, top + 78, 3);
+  }
+  // строки статистики въезжают по очереди
+  for (let i = 0; i < rows.length; i++) {
+    const qq = easeOut3((lt - 0.6 - i * 0.28) / 0.3);
+    if (qq <= 0) continue;
+    const y = top + 140 + i * 52, dx = 40 * (1 - qq);
+    ctx.globalAlpha = qq * fade;
+    ctx.fillStyle = 'rgba(10,12,18,0.78)'; rr(ctx, -300 + dx, y - 34, 600, 44, 8); ctx.fill();
+    ctx.textAlign = 'left'; ctx.font = '22px Arial'; ctx.fillStyle = '#cfd8dc'; ctx.fillText(rows[i][0], -280 + dx, y - 4);
+    ctx.textAlign = 'right'; ctx.font = 'bold 24px Arial'; ctx.fillStyle = rows[i][2] || '#ffffff'; ctx.fillText(rows[i][1], 280 + dx, y - 4);
+  }
+  ctx.restore();
+  ctx.textAlign = 'left'; ctx.globalAlpha = 1;
+}
+
 function initMissions() {
   loadStory();
-  mission = null; dialog = null; mBanner = null; routePts = []; phone = { ring: null, t: 0, cd: 40 };
+  mission = null; dialog = null; mBanner = null; passCard = null; routePts = []; phone = { ring: null, t: 0, cd: 40 };
 }
 
 function requestJob() {
@@ -5820,6 +6336,9 @@ function update(dt) {
   if (gameState !== 'playing') return;
   playTime += dt;
   hintT -= dt;
+  if (saveFlash > 0) saveFlash -= dt;
+  autoT += dt;
+  if (autoT > 45 && curSlot && !mission && !dialog) autosave();
   updatePlayer(dt);
   updateCars(dt);
   updateCarParts(dt);
@@ -5850,6 +6369,7 @@ function loop(ts) {
   lastT = ts;
   update(dt);
   render();
+  drawLogos();
   let eng = 0, skid = 0, sir = 0;
   if (gameState === 'playing') {
     sir = Snd.sirenLevel || 0;
@@ -5911,11 +6431,24 @@ bindBtn('btnBrake', () => { touchBtn.brake = true; }, () => { touchBtn.brake = f
 bindBtn('btnFire', () => { touchBtn.fire = true; }, () => { touchBtn.fire = false; });
 bindBtn('btnWeapon', () => { if (gameState === 'playing') cycleWeapon(1); });
 bindBtn('btnDet', () => { if (gameState === 'playing') detonateC4(); });
+bindBtn('btnPause', () => { if (gameState === 'playing' || gameState === 'paused') togglePause(); });
+document.getElementById('btnPause').addEventListener('click', () => { if (gameState === 'playing' || gameState === 'paused') togglePause(); });
 document.getElementById('shopClose').addEventListener('click', closeShop);
 document.getElementById('startBtn').addEventListener('click', startGame);
 document.getElementById('restartBtn').addEventListener('click', restart);
+document.getElementById('pResume').addEventListener('click', togglePause);
+document.getElementById('pSaves').addEventListener('click', () => openSaves('pause'));
+document.getElementById('pMenu').addEventListener('click', toMainMenu);
+document.getElementById('savesBack').addEventListener('click', () => { closeSaves(); Snd.click(); });
+// уход со страницы — тихое автосохранение
+addEventListener('pagehide', () => autosave(true));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') autosave(true); });
+migrateLegacy();
 initGame();
 gameState = 'menu';
+updateMenuNote();
+logoStart = performance.now();
+if (document.fonts && document.fonts.load) document.fonts.load('60px "Russo One"').catch(() => {});
 requestAnimationFrame(loop);
 </script>
 </body>

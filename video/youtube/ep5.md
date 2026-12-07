@@ -16,7 +16,7 @@ Downtown: Dirty Money — Эпизод 5: «Ответ Драконам» | Пр
 
 ▶ Играть бесплатно: https://interiorpurpler.github.io/Downtown-Dirty-Money/
 ▶ Исходный код игры: https://github.com/InteriorPurpler/Downtown-Dirty-Money
-▶ Весь сюжет одним фильмом: [ссылка на фильм]
+▶ Весь сюжет — плейлист: https://youtube.com/playlist?list=PLO6FaONCZMtE
 ▶ Следующий эпизод 6 «Грязные деньги»: [ссылка на эпизод 6]
 ◀ Предыдущий эпизод 4: [ссылка на эпизод 4]
 

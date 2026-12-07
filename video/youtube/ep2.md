@@ -16,7 +16,7 @@ Downtown: Dirty Money — Эпизод 2: «Горячая посылка» | П
 
 ▶ Играть бесплатно: https://interiorpurpler.github.io/Downtown-Dirty-Money/
 ▶ Исходный код игры: https://github.com/InteriorPurpler/Downtown-Dirty-Money
-▶ Весь сюжет одним фильмом: [ссылка на фильм]
+▶ Весь сюжет — плейлист: https://youtube.com/playlist?list=PLO6FaONCZMtE
 ▶ Следующий эпизод 3 «Ночной заезд»: [ссылка на эпизод 3]
 ◀ Предыдущий эпизод 1: [ссылка на эпизод 1]
 

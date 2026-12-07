@@ -16,7 +16,7 @@ Downtown: Dirty Money — Эпизод 6: «Грязные деньги» | Пр
 
 ▶ Играть бесплатно: https://interiorpurpler.github.io/Downtown-Dirty-Money/
 ▶ Исходный код игры: https://github.com/InteriorPurpler/Downtown-Dirty-Money
-▶ Весь сюжет одним фильмом: [ссылка на фильм]
+▶ Весь сюжет — плейлист: https://youtube.com/playlist?list=PLO6FaONCZMtE
 ▶ Начать сначала, эпизод 1: [ссылка на эпизод 1]
 ◀ Предыдущий эпизод 5: [ссылка на эпизод 5]
 

@@ -16,7 +16,7 @@ Downtown: Dirty Money — Эпизод 1: «Первая тачка» | Прох
 
 ▶ Играть бесплатно: https://interiorpurpler.github.io/Downtown-Dirty-Money/
 ▶ Исходный код игры: https://github.com/InteriorPurpler/Downtown-Dirty-Money
-▶ Весь сюжет одним фильмом: [ссылка на фильм]
+▶ Весь сюжет — плейлист: https://youtube.com/playlist?list=PLO6FaONCZMtE
 ▶ Следующий эпизод 2 «Горячая посылка»: [ссылка на эпизод 2]
 
 ТАЙМКОДЫ

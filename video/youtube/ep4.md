@@ -16,7 +16,7 @@ Downtown: Dirty Money — Эпизод 4: «Черепа на нашей ули�
 
 ▶ Играть бесплатно: https://interiorpurpler.github.io/Downtown-Dirty-Money/
 ▶ Исходный код игры: https://github.com/InteriorPurpler/Downtown-Dirty-Money
-▶ Весь сюжет одним фильмом: [ссылка на фильм]
+▶ Весь сюжет — плейлист: https://youtube.com/playlist?list=PLO6FaONCZMtE
 ▶ Следующий эпизод 5 «Ответ Драконам»: [ссылка на эпизод 5]
 ◀ Предыдущий эпизод 3: [ссылка на эпизод 3]
 
