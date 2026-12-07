@@ -1,0 +1,26 @@
+int __stub_dummy;
+long pw_context_connect(){return 0;}
+long pw_context_destroy(){return 0;}
+long pw_context_new(){return 0;}
+long pw_core_disconnect(){return 0;}
+long pw_deinit(){return 0;}
+long pw_init(){return 0;}
+long pw_main_loop_destroy(){return 0;}
+long pw_main_loop_get_loop(){return 0;}
+long pw_main_loop_new(){return 0;}
+long pw_main_loop_quit(){return 0;}
+long pw_main_loop_run(){return 0;}
+long pw_properties_free(){return 0;}
+long pw_properties_new(){return 0;}
+long pw_properties_set(){return 0;}
+long pw_proxy_destroy(){return 0;}
+long pw_proxy_get_type(){return 0;}
+long pw_stream_add_listener(){return 0;}
+long pw_stream_connect(){return 0;}
+long pw_stream_dequeue_buffer(){return 0;}
+long pw_stream_destroy(){return 0;}
+long pw_stream_disconnect(){return 0;}
+long pw_stream_get_time_n(){return 0;}
+long pw_stream_new(){return 0;}
+long pw_stream_queue_buffer(){return 0;}
+long pw_stream_set_active(){return 0;}

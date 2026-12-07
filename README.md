@@ -59,6 +59,17 @@
 </tr>
 </table>
 
+## 🎬 Видео прохождения
+
+Все 6 сюжетных миссий пройдены и смонтированы в ролики: 6 эпизодов и фильм «Весь сюжет» на 3:46. К каждому ролику прилагаются превью и готовые тексты для YouTube. Всё лежит в папке [`video/`](video/).
+
+| | |
+|---|---|
+| 🎞️ Фильм | [`video/montage/downtown-dirty-money-film.mp4`](video/montage/downtown-dirty-money-film.mp4) |
+| 📺 Эпизоды | [`video/episodes/`](video/episodes/) — `ep1.mp4` … `ep6.mp4` |
+| 🖼️ Превью | [`video/thumbnails/`](video/thumbnails/) |
+| 📝 YouTube | [`video/youtube/`](video/youtube/) — название, описание с таймкодами, теги |
+
 ## 🎮 Как играть
 
 - **В браузере:** откройте **[interiorpurpler.github.io/Downtown-Dirty-Money](https://interiorpurpler.github.io/Downtown-Dirty-Money/)**.
