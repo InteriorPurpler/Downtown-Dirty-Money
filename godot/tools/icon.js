@@ -1,0 +1,13 @@
+const { createCanvas, GlobalFonts } = require('@napi-rs/canvas');
+const fs = require('fs');
+const R = '/home/user/Downtown-Dirty-Money/godot/assets/fonts/';
+for (const f of fs.readdirSync(R)) if (f.endsWith('.ttf')) GlobalFonts.registerFromPath(R + f, f.startsWith('Russo') ? 'Russo One' : 'Arial');
+const c = createCanvas(256, 256), g = c.getContext('2d');
+const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#2a1240'); gr.addColorStop(1, '#0b0e14');
+g.fillStyle = gr; g.beginPath(); g.roundRect(0, 0, 256, 256, 48); g.fill();
+g.textAlign = 'center'; g.textBaseline = 'middle';
+g.font = '900 150px "Russo One"'; g.lineWidth = 14; g.strokeStyle = '#000'; g.strokeText('$', 128, 112);
+const gg = g.createLinearGradient(0, 40, 0, 190); gg.addColorStop(0, '#fff3a0'); gg.addColorStop(1, '#e0a800');
+g.fillStyle = gg; g.fillText('$', 128, 112);
+g.font = '44px "Russo One"'; g.fillStyle = '#7CFC00'; g.strokeStyle = '#000'; g.lineWidth = 8; g.strokeText('DDM', 128, 212); g.fillText('DDM', 128, 212);
+fs.writeFileSync('/home/user/Downtown-Dirty-Money/godot/icon.png', c.toBuffer('image/png'));
