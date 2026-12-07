@@ -273,7 +273,7 @@ func damage_player(dmg: float) -> void:
 
 func explode(x: float, y: float, radius := 90.0, by_player := false) -> void:
 	if radius <= 0: radius = 90.0
-	if Story.mission: Story.mission.booms = Story.mission.gd("booms", 0) + 1
+	if Story.mission: Story.mission.booms = U.gor(Story.mission, "booms", 0) + 1
 	Fx.spawn_particles(x, y, 26, { "type": 'fire', "color": '#ff6b35', "spMin": 40, "spMax": 260, "lifeMin": 0.2, "lifeMax": 0.6, "sMin": 6, "sMax": 16 })
 	Fx.spawn_particles(x, y, 18, { "type": 'smoke', "color": '#555555', "spMin": 20, "spMax": 120, "lifeMin": 0.6, "lifeMax": 1.6, "sMin": 10, "sMax": 22 })
 	Fx.spawn_particles(x, y, 20, { "type": 'spark', "color": '#ffd700', "spMin": 150, "spMax": 420, "lifeMin": 0.2, "lifeMax": 0.7, "sMin": 2, "sMax": 4, "grav": 300 })

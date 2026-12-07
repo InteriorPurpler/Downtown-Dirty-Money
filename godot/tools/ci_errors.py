@@ -4,7 +4,7 @@ lines = open(sys.argv[1], errors='replace').read().replace('\r', '').split('\n')
 out, seen = [], set()
 for i, l in enumerate(lines):
     m = re.search(r'(SCRIPT ERROR|ERROR|WARNING): (.*)', l)
-    if not m or 'Failed to compile depended' in l or 'is not compiling' in l: continue
+    if not m or 'Failed to compile depended' in l or 'is not compiling' in l or 'still in use at exit' in l: continue
     msg = m.group(2).strip()
     where = ''
     for k in range(i + 1, min(i + 3, len(lines))):
