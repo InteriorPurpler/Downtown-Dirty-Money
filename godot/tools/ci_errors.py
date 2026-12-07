@@ -1,0 +1,24 @@
+"""Сжимает лог Godot до уникальных ошибок «файл:строка — текст» и печатает их как аннотации GitHub (≤4 КБ каждая)."""
+import re, sys
+lines = open(sys.argv[1], errors='replace').read().replace('\r', '').split('\n')
+out, seen = [], set()
+for i, l in enumerate(lines):
+    m = re.search(r'(SCRIPT ERROR|ERROR|WARNING): (.*)', l)
+    if not m or 'Failed to compile depended' in l or 'is not compiling' in l: continue
+    msg = m.group(2).strip()
+    where = ''
+    for k in range(i + 1, min(i + 3, len(lines))):
+        w = re.search(r'at: (?:GDScript::reload )?\(?(res://[^)\s]+|[^\s]+ \([^)]*\))', lines[k])
+        if w: where = w.group(1).replace('res://scripts/', ''); break
+    if m.group(1) == 'WARNING' and 'res://' not in where: continue
+    key = where + ' ' + msg
+    if key in seen: continue
+    seen.add(key); out.append(('W ' if m.group(1) == 'WARNING' else '') + where + ' — ' + msg)
+open('errors.txt', 'w').write('\n'.join(out))
+chunk = ''
+for e in out + ['']:
+    if len(chunk) + len(e) > 3800 or not e:
+        if chunk: print('::error title=godot::' + chunk.replace('%', '%25').replace('\n', '%0A'))
+        chunk = ''
+    chunk += e + '\n'
+sys.exit(1 if any(not e.startswith('W ') for e in out) else 0)

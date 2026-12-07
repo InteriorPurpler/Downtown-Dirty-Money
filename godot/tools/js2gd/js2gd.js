@@ -885,6 +885,7 @@ for (const [name, M] of Object.entries(mods)) {
   const outPath = OUT + M.path;
   fs.mkdirSync(require('path').dirname(outPath), { recursive: true });
   let text = G.lines.join('\n').replace(/\n{3,}/g, '\n\n') + '\n';
+  text = text.replace(/\n(\t+) +(?=\S)/g, '\n$1');   // после многострочной лямбды: без смеси табов и пробелов
   text = text.replace(/(U\.later\([^\n]*?func\(\)): return /g, '$1: ');           // колбэк таймера ничего не возвращает
   text = text.replace(/\.measure_text\(((?:[^()]|\([^()]*\))*)\)\.width/g, '.measure_text($1)');   // C2D.measure_text сразу даёт ширину
   fs.writeFileSync(outPath, text);

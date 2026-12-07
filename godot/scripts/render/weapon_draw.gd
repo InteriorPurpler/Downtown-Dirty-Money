@@ -110,7 +110,7 @@ func player_pose(p, arm_sw):
 			return { "arms": [[-1, arm_sw, -10], [1, hx, hy]], "after": func():
 				draw_melee_weapon(w, hx, hy, a)
 				hand_dot(p, hx, hy)
-			 }
+			}
 		var a = 0.8
 		if p.swingT > 0:
 			var k = 1 - p.swingT / float(p.swingDur)
@@ -129,7 +129,7 @@ func player_pose(p, arm_sw):
 			draw_melee_weapon(w, hx, hy, a)
 			hand_dot(p, hx2, hy2)
 			hand_dot(p, hx, hy)
-		 }
+		}
 	if w.kind == "throw":
 		var has = G.player.ammo[w.id] > 0
 		var hx = 3 - arm_sw * 0.5
@@ -142,7 +142,7 @@ func player_pose(p, arm_sw):
 			if has and not (p.throwT > 0.05 and p.throwT < 0.2):
 				draw_throw_item(w.id, hx + 1.5, hy)
 			hand_dot(p, hx, hy)
-		 }
+		}
 	var t = w.top
 	var g = Weapons.held_geom(w)
 	var x0 = g.x0 - (p.recoil if p.recoil else 0) * (1.8 if U.g(t, "two") else 2.6) + (U.rand(-0.7, 0.7) if U.g(w, "saw") and p.trigHeld else 0)
@@ -168,7 +168,7 @@ func player_pose(p, arm_sw):
 		draw_held_top(w, x0, g.y)
 		hand_dot(p, front[0], front[1])
 		hand_dot(p, back[0], back[1])
-	 }
+	}
 
 # рука с оружием из окна машины
 func draw_drive_by():
