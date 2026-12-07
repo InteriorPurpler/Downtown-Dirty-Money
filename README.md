@@ -17,6 +17,14 @@
 
 ---
 
+## 🎮 Версия 3.x на Godot *(экспериментальная, ветка)*
+
+Игра перенесена на движок **Godot 4** — один в один, с механиками в отдельных скриптах. Сборка **Windows EXE** собирается автоматически в GitHub Actions. Подробнее: [godot/README.md](godot/README.md).
+
+<img src="docs/screenshots/godot/city.png" alt="Godot-версия" width="860">
+
+---
+
 ## ✨ Особенности
 
 | | |

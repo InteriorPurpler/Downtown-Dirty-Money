@@ -64,7 +64,7 @@ func draw_pass_card():
 		G.ctx.font_str = U.cat("20px ", LOGO_FONT)
 		G.ctx.fill_style = P.col
 		G.ctx.text_align = "center"
-		spaced_text(G.ctx, U.cat("«", str(P.title).to_upper(), "»"), 0, top + 78, 3)
+		spaced_text(G.ctx, U.cat("«", U.cat(P.title).to_upper(), "»"), 0, top + 78, 3)
 	# строки статистики въезжают по очереди
 	for i in range(len(rows)):
 		var qq = U.ease_out3((lt - 0.6 - i * 0.28) / 0.3)

@@ -387,7 +387,7 @@ func gen_traffic_lights() -> void:
 			for d in defs:
 				var pr := add_prop('tlight', d.px, d.py)
 				pr.tl = { "ix": ii, "iy": jj, "axis": d.axis, "sign": d.sign, "hx": d.hx, "hy": d.hy }
-				G.tl_map[str(ii) + ',' + str(jj) + ',' + d.axis + ',' + str(d.sign)] = pr
+				G.tl_map[U.cat(ii, ',', jj, ',', d.axis, ',', d.sign)] = pr
 
 ## цикл: зелёный по горизонтали → жёлтый → все красные → зелёный по вертикали → ...
 func tl_state(ix: int, iy: int, axis: String) -> String:
@@ -431,7 +431,7 @@ func traffic_light_ahead(c):
 	var d = c.aiData
 	var ix := int(round(d.wp.x / G.PITCH))
 	var iy := int(round(d.wp.y / G.PITCH))
-	var pr = G.tl_map.get(str(ix) + ',' + str(iy) + ',' + d.axis + ',' + str(d.sign))
+	var pr = G.tl_map.get(U.cat(ix, ',', iy, ',', d.axis, ',', d.sign))
 	if not pr or not pr.alive: return null
 	var along: float = (ix * G.PITCH - c.x) * d.sign if d.axis == 'h' else (iy * G.PITCH - c.y) * d.sign
 	return { "st": tl_state(ix, iy, d.axis), "gap": along - c.len / 2 - (G.ROAD / 2 + 22) }

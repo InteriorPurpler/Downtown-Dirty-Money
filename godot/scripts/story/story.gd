@@ -99,7 +99,7 @@ func start_mission(def):
 	mission = m
 	U.at(MissionTypes.MT, m.type).start.call(m)
 	Snd.mission_start()
-	m_banner = { "text": str(m.title).to_upper(), "sub": U.cat(U.at(CONTACTS, m.giver).name, " • ", m.obj), "col": U.at(CONTACTS, m.giver).col, "t": 0, "dur": 3.2 }
+	m_banner = { "text": U.cat(m.title).to_upper(), "sub": U.cat(U.at(CONTACTS, m.giver).name, " • ", m.obj), "col": U.at(CONTACTS, m.giver).col, "t": 0, "dur": 3.2 }
 
 func cleanup_mission(m):
 	for c in m.cars:
@@ -127,7 +127,7 @@ func complete_mission(m, extra):
 	# итоговая карточка как в роликах: награда, репутация, время, розыск, взрывы / машины
 	var mw = max(U.gor(m, "maxW", 0), G.wanted)
 	var tm = floor(U.gor(m, "t0", 0))
-	var rows = [["Награда", U.cat("+", U.fmt_money(pay)), "#7CFC00"], ["Репутация", U.cat("+", m.rep), "#ffd54f"], ["Время миссии", U.cat(floor(tm / 60.0), ":", U.pad_start(str(U.jmod(tm, 60)), 2, "0"))], ["Максимальный розыск", U.cat(mw, " из 5") if mw else "чисто", "#ff8a80" if mw >= 3 else "#ffffff"], ["Взрывов / машин сменено", U.cat(U.gor(m, "booms", 0), " / ", U.gor(m, "jacks", 0))]]
+	var rows = [["Награда", U.cat("+", U.fmt_money(pay)), "#7CFC00"], ["Репутация", U.cat("+", m.rep), "#ffd54f"], ["Время миссии", U.cat(floor(tm / 60.0), ":", U.pad_start(U.cat(U.jmod(tm, 60)), 2, "0"))], ["Максимальный розыск", U.cat(mw, " из 5") if mw else "чисто", "#ff8a80" if mw >= 3 else "#ffffff"], ["Взрывов / машин сменено", U.cat(U.gor(m, "booms", 0), " / ", U.gor(m, "jacks", 0))]]
 	if extra and U.g(extra, "note"):
 		rows.append(["Итог", extra.note, "#82b1ff"])
 	m_banner = null

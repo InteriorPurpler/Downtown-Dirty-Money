@@ -24,7 +24,7 @@ func draw_weapon_hud():
 		G.ctx.fill_text("∞", x + 180, y + 32)
 	else:
 		G.ctx.fill_style = "#ffffff" if am > 0 else "#ff5252"
-		G.ctx.fill_text(str(am), x + 180, y + 32)
+		G.ctx.fill_text(U.cat(am), x + 180, y + 32)
 	if U.g(w, "spin") and G.player.spin > 0:
 		G.ctx.fill_style = "rgba(255,255,255,0.2)"
 		G.ctx.fill_rect(x + 100, y + 40, 80, 4)
@@ -54,7 +54,7 @@ func draw_weapon_hud():
 			G.ctx.fill_style = "#fff"
 			G.ctx.font_str = "bold 10px Arial"
 			G.ctx.text_align = "center"
-			G.ctx.fill_text("∞" if it.kind == "melee" else str(U.at(G.player.ammo, it.id)), sx + cw / 2.0, sy + ch - 5)
+			G.ctx.fill_text("∞" if it.kind == "melee" else U.cat(U.at(G.player.ammo, it.id)), sx + cw / 2.0, sy + ch - 5)
 			sx += cw + 6
 		G.ctx.text_align = "left"
 		G.ctx.global_alpha = 1
@@ -270,4 +270,4 @@ func draw_hud():
 
 # ---------- вручную: замена DOM / браузерных API ----------
 func toast(msg):
-	Ui.toast(str(msg))
+	Ui.toast(U.cat(msg))

@@ -466,7 +466,7 @@ class Gen {
     if (c.type === 'Identifier' && !this.lookup(c.name)) {
       const nm = c.name;
       if (nm === 'rr' || nm === 'starPath') return E(par(this.ex(A[0]), P.prim) + '.' + (nm === 'rr' ? 'rr' : 'star_path') + '(' + this.args(A.slice(1)).join(', ') + ')');
-      if (nm === 'String') return E('str(' + this.args(A).join(', ') + ')');
+      if (nm === 'String') return E('U.cat(' + this.args(A).join(', ') + ')');
       if (nm === 'Number' || nm === 'parseFloat') return E('U.num(' + this.args(A).join(', ') + ')');
       if (nm === 'parseInt') return E('int(' + this.args(A.slice(0, 1)).join(', ') + ')');
       if (nm === 'isNaN') return E('is_nan(' + this.args(A).join(', ') + ')');
@@ -564,13 +564,13 @@ class Gen {
         case 'forEach': warn(n, 'forEach in expr'); return E(os + '.map(' + cb(0) + ')');
         case 'toFixed': return E('U.to_fixed(' + this.ex(o).s + ', ' + (a()[0] || '0') + ')');
         case 'padStart': return E('U.pad_start(' + [this.ex(o).s].concat(a()).join(', ') + ')');
-        case 'toUpperCase': return E('str(' + this.ex(o).s + ').to_upper()');
+        case 'toUpperCase': return E('U.cat(' + this.ex(o).s + ').to_upper()');
         case 'toLowerCase': return E('str(' + this.ex(o).s + ').to_lower()');
         case 'toLocaleString': return E('U.locale(' + this.ex(o).s + ')');
         case 'startsWith': return E(os + '.begins_with(' + a()[0] + ')');
         case 'endsWith': return E(os + '.ends_with(' + a()[0] + ')');
         case 'trim': return E(os + '.strip_edges()');
-        case 'toString': return E('str(' + this.ex(o).s + ')');
+        case 'toString': return E('U.cat(' + this.ex(o).s + ')');
         case 'charAt': return E(os + '[' + a()[0] + ']');
         case 'charCodeAt': return E(os + '.unicode_at(' + (a()[0] || '0') + ')');
         case 'has': return E(os + '.has(' + a()[0] + ')');

@@ -54,7 +54,7 @@ func write_slot(n, quiet = null):
 	if not n:
 		return false
 	Store.set_item(slot_key(n), JSON.stringify(make_save()))
-	Store.set_item("ddm_last_slot", str(n))
+	Store.set_item("ddm_last_slot", U.cat(n))
 	last_save_at = U.epoch_ms()
 	auto_t = 0
 	if not quiet:
@@ -158,7 +158,7 @@ func load_slot(n):
 	hide_menus()
 	G.game_state = "playing"
 	G.hint_t = 8 if U.g(d, "legacy") else 0
-	Store.set_item("ddm_last_slot", str(n))
+	Store.set_item("ddm_last_slot", U.cat(n))
 	Snd.init()
 	Snd.click()
 	Hud.toast(U.cat("Слот ", n, " загружен"))
@@ -278,7 +278,7 @@ func build_slots():
 			line.add_theme_color_override("default_color", Color("#b0bec5"))
 			line.text = "[color=#7CFC00][b]%s[/b][/color] • [color=#ffd54f]%s[/color] • в игре %s" % [U.fmt_money(U.gor(d, "money", 0)), sm.rank, fmt_play(d.playTime)]
 			info.add_child(line)
-			info.add_child(Ui.label(str("перенесено из v0.2 • " if U.g(d, "legacy") else "сохранено ", fmt_date(d.savedAt)), 13, Color("#b0bec5"), null, HORIZONTAL_ALIGNMENT_LEFT))
+			info.add_child(Ui.label(U.cat("перенесено из v0.2 • " if U.g(d, "legacy") else "сохранено ", fmt_date(d.savedAt)), 13, Color("#b0bec5"), null, HORIZONTAL_ALIGNMENT_LEFT))
 			var bar := ProgressBar.new()
 			bar.show_percentage = false
 			bar.custom_minimum_size = Vector2(0, 6)
@@ -304,10 +304,10 @@ func build_slots():
 		if saves_mode == "menu":
 			if d:
 				main_btn = slot_button(box, "ПРОДОЛЖИТЬ", "sMain", func(_b): load_slot(nn))
-				del_btn = slot_button(box, "Удалить", "sDel", func(b): confirm_then(str("del", nn), b, "Точно удалить?", func():
+				del_btn = slot_button(box, "Удалить", "sDel", func(b): confirm_then(U.cat("del", nn), b, "Точно удалить?", func():
 					Store.remove_item(slot_key(nn))
 					build_slots()
-					Hud.toast(str("Слот ", nn, " удалён"))))
+					Hud.toast(U.cat("Слот ", nn, " удалён"))))
 			else:
 				main_btn = slot_button(box, "НОВАЯ ИГРА", "sMain", func(_b): new_game(nn))
 		else:
@@ -317,9 +317,9 @@ func build_slots():
 					cur_slot = nn
 					if write_slot(nn):
 						Snd.chime()
-						Hud.toast(str("Игра сохранена в слот ", nn))
+						Hud.toast(U.cat("Игра сохранена в слот ", nn))
 					build_slots()
-				if has_d and cur_slot != nn: confirm_then(str("save", nn), b, "Перезаписать?", go)
+				if has_d and cur_slot != nn: confirm_then(U.cat("save", nn), b, "Перезаписать?", go)
 				else: go.call())
 			if d and cur_slot != n:
 				slot_button(box, "ЗАГРУЗИТЬ", "sAlt", func(_b):
@@ -379,11 +379,11 @@ func to_main_menu():
 func update_menu_note():
 	var n = last_slot()
 	var d = read_slot(n) if n else null
-	Ui.texts.menuNote.text = str("Последнее сохранение: слот ", n, " — ", slot_summary(d).title) if d else ""
+	Ui.texts.menuNote.text = U.cat("Последнее сохранение: слот ", n, " — ", slot_summary(d).title) if d else ""
 
 func update_pause_note():
 	if not cur_slot:
 		Ui.texts.pauseNote.text = ""
 		return
 	var sec = round((U.epoch_ms() - last_save_at) / 1000.0) if last_save_at else null
-	Ui.texts.pauseNote.text = str("Слот ", cur_slot, "" if sec == null else str(" • сохранено ", (str(sec, " с") if sec < 60 else str(round(sec / 60.0), " мин")), " назад"))
+	Ui.texts.pauseNote.text = U.cat("Слот ", cur_slot, "" if sec == null else U.cat(" • сохранено ", (U.cat(sec, " с") if sec < 60 else U.cat(round(sec / 60.0), " мин")), " назад"))

@@ -63,7 +63,7 @@ func update_hydrants(dt):
 
 func clock_str():
 	var m = U.jmod(floor(clock_min), 1440)
-	return U.cat(U.pad_start(str(floor(m / 60.0)), 2, "0"), ":", U.pad_start(str(U.jmod(m, 60)), 2, "0"))
+	return U.cat(U.pad_start(U.cat(floor(m / 60.0)), 2, "0"), ":", U.pad_start(U.cat(U.jmod(m, 60)), 2, "0"))
 
 # 0 — день, 1 — глубокая ночь
 func night_k():

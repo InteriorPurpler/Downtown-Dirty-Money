@@ -160,7 +160,7 @@ func draw_mission_world():
 			G.ctx.fill()
 			G.ctx.restore()
 		else:
-			draw_ground_marker(T.x, T.y, T.r, T.col, str(T.num) if T.icon == "cp" else T.icon)
+			draw_ground_marker(T.x, T.y, T.r, T.col, U.cat(T.num) if T.icon == "cp" else T.icon)
 			if U.g(T, "next"):
 				G.ctx.global_alpha = 0.35
 				draw_ground_marker(T.next.x, T.next.y, 50, T.col, "cp")
@@ -191,7 +191,7 @@ func mission_marks():
 	var T = Story.mission_target_pos()
 	if not T:
 		return []
-	var icon = (str(Story.mission.target.num) if U.g(Story.mission, "target") and Story.mission.target.icon == "cp" else Story.mission.target.icon if U.g(Story.mission, "target") else "flag") if Story.mission else U.at(Story.CONTACTS, Story.STORY[Story.story.ch].giver).letter
+	var icon = (U.cat(Story.mission.target.num) if U.g(Story.mission, "target") and Story.mission.target.icon == "cp" else Story.mission.target.icon if U.g(Story.mission, "target") else "flag") if Story.mission else U.at(Story.CONTACTS, Story.STORY[Story.story.ch].giver).letter
 	return [{ "x": T.x, "y": T.y, "kind": "mission", "col": marker_col(), "icon": icon }]
 
 func draw_edge_mission(m, px, py, a, cy):
@@ -254,7 +254,7 @@ func draw_mission_hud():
 		G.ctx.font_str = "bold 10px Arial"
 		G.ctx.fill_style = C.col
 		G.ctx.text_align = "left"
-		G.ctx.fill_text(U.cat("ПОДРАБОТКА" if U.g(Story.mission, "side") else "СЮЖЕТ", " • ", str(C.name).to_upper(), " • «", Story.mission.title, "»"), x + 14, y + 17)
+		G.ctx.fill_text(U.cat("ПОДРАБОТКА" if U.g(Story.mission, "side") else "СЮЖЕТ", " • ", U.cat(C.name).to_upper(), " • «", Story.mission.title, "»"), x + 14, y + 17)
 		G.ctx.font_str = "bold 15px Arial"
 		G.ctx.fill_style = "#ffffff"
 		G.ctx.fill_text(Story.mission.obj, x + 14, y + 36)
@@ -264,7 +264,7 @@ func draw_mission_hud():
 			G.ctx.text_align = "right"
 			G.ctx.font_str = "bold 20px Arial"
 			G.ctx.fill_style = "#ff5252" if urgent and U.jmod(floor(G.time * 4), 2) else "#ffffff"
-			G.ctx.fill_text(U.cat(floor(tl / 60.0), ":", U.pad_start(str(U.jmod(tl, 60)), 2, "0")), x + w - 12, y + 32)
+			G.ctx.fill_text(U.cat(floor(tl / 60.0), ":", U.pad_start(U.cat(U.jmod(tl, 60)), 2, "0")), x + w - 12, y + 32)
 		if Story.mission.type == "heist" and Story.mission.stage == 1:
 			G.ctx.fill_style = "rgba(255,255,255,0.2)"
 			G.ctx.rr(x + 14, y + 40, w - 28, 4, 2)
@@ -283,9 +283,9 @@ func draw_mission_hud():
 			G.ctx.font_str = "900 80px Arial Black, Arial"
 			G.ctx.text_align = "center"
 			G.ctx.fill_style = "#000"
-			G.ctx.fill_text(str(n), 3, 3)
+			G.ctx.fill_text(U.cat(n), 3, 3)
 			G.ctx.fill_style = "#ffd54f"
-			G.ctx.fill_text(str(n), 0, 0)
+			G.ctx.fill_text(U.cat(n), 0, 0)
 			G.ctx.restore()
 	# входящий звонок
 	if U.g(Story.phone, "ring"):

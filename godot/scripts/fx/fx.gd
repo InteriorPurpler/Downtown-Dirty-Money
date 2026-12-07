@@ -54,7 +54,7 @@ func update_pickups(dt: float) -> void:
 		if d < 26:
 			var gain := int(round(m.val * G.combo.mult))
 			G.money += gain; G.stats.earned += gain
-			add_floater(m.x, m.y - 10, '+$' + str(gain), '#7CFC00')
+			add_floater(m.x, m.y - 10, '+$' + U.cat(gain), '#7CFC00')
 			Snd.coin()
 			G.pickups.remove_at(i)
 			check_milestones()
@@ -65,13 +65,13 @@ func add_combo() -> void:
 	combo.count += 1; combo.timer = 4.0
 	var m := mini(5, 1 + int(floor(combo.count / 4.0)))
 	if m > combo.mult:
-		combo.mult = m; add_floater(G.player.x, G.player.y - 30, 'КОМБО x' + str(m), '#ffd700')
+		combo.mult = m; add_floater(G.player.x, G.player.y - 30, 'КОМБО x' + U.cat(m), '#ffd700')
 
 func check_milestones() -> void:
 	for ms in G.MILESTONES:
 		if G.money >= ms and not G.milestones_hit.has(ms):
 			G.milestones_hit[ms] = true
-			Hud.toast('Цель достигнута: $' + str(ms) + '! Продолжай хаос!')
+			Hud.toast('Цель достигнута: $' + U.cat(ms) + '! Продолжай хаос!')
 
 func add_crime(n: int) -> void:
 	if G.game_state != 'playing': return
