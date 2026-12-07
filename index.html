@@ -342,12 +342,18 @@ function addProp(type, x, y) {
   if (type === 'trash') p.r = 8;
   if (type === 'hydrant') p.r = 6;
   if (type === 'cone') p.r = 6;
+  if (type === 'pump') p.r = 7;
+  if (type === 'fountain') p.r = 24;
+  if (type === 'statue') p.r = 14;
+  if (type === 'dumpster') p.r = 12;
+  if (type === 'bush') p.r = 8;
+  if (type === 'tlight') p.r = 4;
   props.push(p);
   return p;
 }
 function genWorld() {
   buildings = []; props = []; cars = []; peds = []; particles = []; pickups = []; bullets = []; floaters = []; pendingBooms = []; hydrants = [];
-  hospital = null; station = null; roadblocks = []; shop = null;
+  hospital = null; station = null; roadblocks = []; shop = null; blocks = []; overlays = [];
   projectiles = []; flames = []; fires = []; crates = []; crateT = 0;
   for (let i = 0; i < CELLS; i++) for (let j = 0; j < CELLS; j++) {
     const bx = i * PITCH + ROAD / 2, by = j * PITCH + ROAD / 2;
@@ -380,15 +386,7 @@ function genWorld() {
       addProp('trash', sh.x + sh.w + 14, sh.doorY + 10);
       continue;
     }
-    const isLot = Math.random() < 0.16;
-    if (!isLot) {
-      const b = { x: bx + 30, y: by + 30, w: BLOCK - 60, h: BLOCK - 60, color: choice(BLD_COLORS), details: [] };
-      const n = randi(2, 5);
-      for (let k = 0; k < n; k++) b.details.push({ x: b.x + rand(12, b.w - 40), y: b.y + rand(12, b.h - 40), w: rand(16, 34), h: rand(16, 34), t: Math.random() < 0.5 ? 0 : 1 });
-      buildings.push(b);
-    } else {
-      for (let k = 0; k < randi(3, 6); k++) addProp('tree', bx + rand(20, BLOCK - 20), by + rand(20, BLOCK - 20));
-    }
+    genBlock(i, j, bx, by);
     const nProps = randi(2, 5);
     for (let k = 0; k < nProps; k++) {
       const side = randi(0, 3);
@@ -397,7 +395,8 @@ function genWorld() {
       else if (side === 1) { px = bx + rand(14, BLOCK - 14); py = by + BLOCK - 13; }
       else if (side === 2) { px = bx + 13; py = by + rand(14, BLOCK - 14); }
       else { px = bx + BLOCK - 13; py = by + rand(14, BLOCK - 14); }
-      addProp(choice(['tree','lamp','trash','hydrant','bench','cone','tree','lamp']), px, py);
+      if ((px - bx < 26 || bx + BLOCK - px < 26) && (py - by < 26 || by + BLOCK - py < 26)) continue;
+      addProp(choice(['tree','lamp','trash','hydrant','bench','lamp','tree','lamp']), px, py);
     }
   }
   for (let k = 0; k < 34; k++) {
@@ -420,6 +419,10 @@ function genWorld() {
     const pc = makeCar(station.doorX + off, station.blockTop - 15, 0, 'police', '#ecf0f1');
     pc.stationCar = true; cars.push(pc);
   }
+  genTrafficLights();
+  // ничего не должно стоять внутри домов
+  props = props.filter(pr => pr.type === 'tlight' || !buildings.some(b => pr.x > b.x - pr.r && pr.x < b.x + b.w + pr.r && pr.y > b.y - pr.r && pr.y < b.y + b.h + pr.r));
+  cars = cars.filter(c => !buildings.some(b => c.x > b.x - 14 && c.x < b.x + b.w + 14 && c.y > b.y - 14 && c.y < b.y + b.h + 14));
   for (let k = 0; k < 9; k++) spawnTraffic(true);
   for (let k = 0; k < 12; k++) spawnCrate(true);
   for (let k = 0; k < 40; k++) spawnPed(rand(WORLD/2 - 700, WORLD/2 + 700), rand(WORLD/2 - 700, WORLD/2 + 700));
@@ -431,12 +434,16 @@ function renderGround() {
   groundCanvas.width = WORLD; groundCanvas.height = WORLD;
   const g = groundCanvas.getContext('2d');
   g.fillStyle = '#4e7a3d'; g.fillRect(0, 0, WORLD, WORLD);
-  for (let k = 0; k < 900; k++) { g.fillStyle = 'rgba(' + randi(0,40) + ',' + randi(60,110) + ',' + randi(0,30) + ',0.08)'; g.fillRect(rand(0, WORLD), rand(0, WORLD), rand(20, 90), rand(20, 90)); }
+  for (let k = 0; k < 0; k++) { g.fillStyle = 'rgba(' + randi(0,40) + ',' + randi(60,110) + ',' + randi(0,30) + ',0.08)'; g.fillRect(rand(0, WORLD), rand(0, WORLD), rand(20, 90), rand(20, 90)); }
   for (let i = 0; i < CELLS; i++) for (let j = 0; j < CELLS; j++) {
     const bx = i * PITCH + ROAD / 2, by = j * PITCH + ROAD / 2;
-    g.fillStyle = '#98a0a8'; g.fillRect(bx, by, BLOCK, BLOCK);
-    g.strokeStyle = 'rgba(0,0,0,0.15)'; g.lineWidth = 2; g.strokeRect(bx + 1, by + 1, BLOCK - 2, BLOCK - 2);
+    g.fillStyle = '#9ea5ac'; g.fillRect(bx, by, BLOCK, BLOCK);
+    g.strokeStyle = 'rgba(0,0,0,0.07)'; g.lineWidth = 1;
+    for (let k = 0; k <= BLOCK; k += 16) { g.beginPath(); g.moveTo(bx + k, by); g.lineTo(bx + k, by + BLOCK); g.moveTo(bx, by + k); g.lineTo(bx + BLOCK, by + k); g.stroke(); }
+    g.fillStyle = '#929aa1'; g.fillRect(bx + 22, by + 22, BLOCK - 44, BLOCK - 44);
+    g.strokeStyle = '#6f767d'; g.lineWidth = 3; g.strokeRect(bx + 1.5, by + 1.5, BLOCK - 3, BLOCK - 3);   // бордюр
   }
+  for (const blk of blocks) renderBlockGround(g, blk);
   g.fillStyle = '#3b4048';
   for (let i = 0; i <= CELLS; i++) {
     g.fillRect(i * PITCH - ROAD / 2, 0, ROAD, WORLD);
@@ -474,6 +481,25 @@ function renderGround() {
     g.fillStyle = 'rgba(21,101,192,0.75)'; g.fillRect(h.doorX - 38, top + 4, 76, 5); g.fillRect(h.doorX - 38, bot - 9, 76, 5);
     starPath(g, h.doorX, (top + bot) / 2, 13, -Math.PI / 2); g.fillStyle = 'rgba(245,215,110,0.8)'; g.fill();
   }
+  // люки, трещины, стоп-линии и стрелки
+  for (let k = 0; k < 140; k++) {
+    const vert = Math.random() < 0.5, ri = randi(0, CELLS), al = rand(0, WORLD), off = rand(-ROAD / 2 + 10, ROAD / 2 - 10);
+    const x = vert ? ri * PITCH + off : al, y = vert ? al : ri * PITCH + off;
+    if (Math.random() < 0.4) { g.fillStyle = '#2b2f35'; g.beginPath(); g.arc(x, y, 7, 0, TAU); g.fill(); g.strokeStyle = '#555b63'; g.lineWidth = 1.5; g.stroke(); g.beginPath(); g.moveTo(x - 4, y); g.lineTo(x + 4, y); g.moveTo(x, y - 4); g.lineTo(x, y + 4); g.stroke(); }
+    else { g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y); let cx2 = x, cy2 = y; for (let q = 0; q < 4; q++) { cx2 += rand(-14, 14); cy2 += rand(-14, 14); g.lineTo(cx2, cy2); } g.stroke(); }
+  }
+  for (let i = 1; i < CELLS; i++) for (let j = 1; j < CELLS; j++) {
+    const cx = i * PITCH, cy = j * PITCH, sl = ROAD / 2 + 21;
+    g.fillStyle = 'rgba(255,255,255,0.75)';
+    g.fillRect(cx - sl - 2, cy + 2, 4, ROAD / 2 - 8);       // на восток
+    g.fillRect(cx + sl - 2, cy - ROAD / 2 + 6, 4, ROAD / 2 - 8);
+    g.fillRect(cx - ROAD / 2 + 6, cy - sl - 2, ROAD / 2 - 8, 4);
+    g.fillRect(cx + 2, cy + sl - 2, ROAD / 2 - 8, 4);
+    g.fillStyle = 'rgba(255,255,255,0.45)';
+    const arrow = (x, y, a) => { g.save(); g.translate(x, y); g.rotate(a); g.fillRect(-14, -2, 16, 4); g.beginPath(); g.moveTo(2, -6); g.lineTo(10, 0); g.lineTo(2, 6); g.closePath(); g.fill(); g.restore(); };
+    arrow(cx - sl - 50, cy + 28, 0); arrow(cx + sl + 50, cy - 28, Math.PI);
+    arrow(cx - 28, cy - sl - 50, Math.PI / 2); arrow(cx + 28, cy + sl + 50, -Math.PI / 2);
+  }
   g.fillStyle = 'rgba(255,255,255,0.5)';
   for (let i = 0; i <= CELLS; i++) for (let j = 0; j <= CELLS; j++) {
     const cx = i * PITCH, cy = j * PITCH;
@@ -485,6 +511,398 @@ function renderGround() {
       g.fillRect(cx + ROAD/2 + 4, cy + o, 12, (ROAD - 24) / 5 - 4);
     }
   }
+  renderMinimapCanvas();
+}
+
+// ================= ГОРОД: кварталы разных типов =================
+const ROOF_COLORS = ['#8e9aa6', '#7d8691', '#a39e93', '#6f6a64', '#9c8f80', '#5f6b75', '#b0a999', '#7a6f66', '#8b6f5c', '#6b7b6e', '#84786b', '#9aa3a0'];
+let blocks = [], overlays = [], tlMap = {}, minimapCanvas = null;
+function shadeColor(hex, k) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = v => clamp(Math.round(v * k), 0, 255);
+  return 'rgb(' + f(n >> 16) + ',' + f((n >> 8) & 255) + ',' + f(n & 255) + ')';
+}
+function rectsOverlap(a, b, pad) { return a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad; }
+function addBuilding(x, y, w, h, opts) {
+  const b = { x, y, w, h, color: choice(ROOF_COLORS), hgt: randi(1, 4), details: [], tiers: [] };
+  Object.assign(b, opts || {});
+  if (!b.plain) decorateRoof(b);
+  buildings.push(b);
+  return b;
+}
+function decorateRoof(b) {
+  if (b.w > 70 && b.h > 70 && Math.random() < 0.55) {
+    const tw = b.w * rand(0.35, 0.6), th = b.h * rand(0.35, 0.6);
+    b.tiers.push({ x: b.x + rand(10, b.w - tw - 10), y: b.y + rand(10, b.h - th - 10), w: tw, h: th, color: shadeColor(b.color, 1.12) });
+  }
+  if (b.hgt >= 3 && b.w > 96 && b.h > 96 && Math.random() < 0.35) {
+    const r = 22, d = { t: 'heli', x: b.x + b.w / 2 - r, y: b.y + b.h / 2 - r, w: r * 2, h: r * 2 };
+    b.tiers = []; b.details.push(d);
+  }
+  const n = Math.floor(b.w * b.h / 2600) + randi(1, 3);
+  const SZ = { ac: [15, 11], vent: [7, 7], tank: [22, 22], sky: [26, 16], stair: [18, 14], solar: [34, 20], garden: [30, 24] };
+  for (let k = 0; k < n; k++) {
+    const t = choice(['ac', 'ac', 'ac', 'vent', 'vent', 'tank', 'sky', 'stair', 'solar', 'garden']);
+    let [w, h] = SZ[t]; if (Math.random() < 0.5 && t !== 'tank') [w, h] = [h, w];
+    if (w > b.w - 16 || h > b.h - 16) continue;
+    for (let tr = 0; tr < 8; tr++) {
+      const d = { t, x: b.x + rand(8, b.w - w - 8), y: b.y + rand(8, b.h - h - 8), w, h };
+      if (b.details.some(o => rectsOverlap(o, d, 4)) || b.tiers.some(o => rectsOverlap(o, d, 3))) continue;
+      b.details.push(d); break;
+    }
+  }
+}
+function genBlock(i, j, bx, by) {
+  const ix = bx + 24, iy = by + 24, iw = BLOCK - 48;
+  const r = Math.random();
+  let type = r < 0.46 ? 'towers' : r < 0.58 ? 'lshape' : r < 0.68 ? 'park' : r < 0.77 ? 'parking' : r < 0.83 ? 'plaza' : r < 0.88 ? 'gas' : r < 0.93 ? 'court' : 'construction';
+  const blk = { i, j, x: bx, y: by, type, yard: [] };
+  blocks.push(blk);
+  const ins = () => rand(0, 8);
+  if (type === 'towers') {
+    const lay = choice(['single', 'split2', 'split2', 'split3', 'split4']);
+    const al = rand(16, 22), vert = Math.random() < 0.5;
+    if (lay === 'single') { const a = ins(), b2 = ins(); addBuilding(ix + a, iy + b2, iw - a - ins(), iw - b2 - ins(), { hgt: randi(2, 4) }); }
+    else if (lay === 'split2') {
+      const cut = iw * rand(0.4, 0.6);
+      if (vert) { addBuilding(ix + ins(), iy + ins(), cut - al / 2 - 4, iw - 12); addBuilding(ix + cut + al / 2, iy + ins(), iw - cut - al / 2 - ins(), iw - 12); blk.yard.push({ t: 'alley', x: ix + cut - al / 2, y: by, w: al, h: BLOCK }); addProp('dumpster', ix + cut, iy + rand(30, iw - 30)); }
+      else { addBuilding(ix + ins(), iy + ins(), iw - 12, cut - al / 2 - 4); addBuilding(ix + ins(), iy + cut + al / 2, iw - 12, iw - cut - al / 2 - ins()); blk.yard.push({ t: 'alley', x: bx, y: iy + cut - al / 2, w: BLOCK, h: al }); addProp('dumpster', ix + rand(30, iw - 30), iy + cut); }
+    } else if (lay === 'split3') {
+      const cut = iw * rand(0.42, 0.58), cut2 = iw * rand(0.4, 0.6);
+      addBuilding(ix + ins(), iy + ins(), cut - al / 2 - 4, iw - 12);
+      addBuilding(ix + cut + al / 2, iy + ins(), iw - cut - al / 2 - 4, cut2 - al / 2 - 4);
+      addBuilding(ix + cut + al / 2, iy + cut2 + al / 2, iw - cut - al / 2 - 4, iw - cut2 - al / 2 - 4);
+      blk.yard.push({ t: 'alley', x: ix + cut - al / 2, y: by, w: al, h: BLOCK });
+      blk.yard.push({ t: 'alley', x: ix + cut, y: iy + cut2 - al / 2, w: BLOCK - (ix + cut - bx), h: al });
+      addProp('dumpster', ix + cut, iy + rand(30, iw - 30));
+    } else {
+      const c1 = iw * rand(0.42, 0.58), c2 = iw * rand(0.42, 0.58);
+      for (const [x0, x1] of [[0, c1 - al / 2], [c1 + al / 2, iw]]) for (const [y0, y1] of [[0, c2 - al / 2], [c2 + al / 2, iw]])
+        addBuilding(ix + x0 + 2, iy + y0 + 2, x1 - x0 - 4, y1 - y0 - 4, { hgt: randi(1, 3) });
+      blk.yard.push({ t: 'alley', x: ix + c1 - al / 2, y: by, w: al, h: BLOCK });
+      blk.yard.push({ t: 'alley', x: bx, y: iy + c2 - al / 2, w: BLOCK, h: al });
+      addProp('trash', ix + c1, iy + c2 + 20);
+    }
+  } else if (type === 'lshape') {
+    // Г-образный дом и внутренний дворик
+    const t = rand(70, 92), fx = Math.random() < 0.5, fy = Math.random() < 0.5;
+    const ax = fx ? ix + iw - t : ix, ay = fy ? iy + iw - t : iy;
+    addBuilding(ax, iy, t, iw, { hgt: randi(2, 3) });
+    const bx2 = fx ? ix : ix + t + 0, bw = iw - t;
+    addBuilding(bx2, ay, bw, t, { hgt: randi(1, 3) });
+    const cx = fx ? ix : ix + t, cy = fy ? iy : iy + t;
+    blk.yard.push({ t: 'lawn', x: cx, y: cy, w: iw - t, h: iw - t });
+    addProp('tree', cx + (iw - t) / 2 + rand(-20, 20), cy + (iw - t) / 2 + rand(-20, 20));
+    addProp('bench', cx + 20, cy + (iw - t) - 18);
+    addProp('bush', cx + (iw - t) - 14, cy + 14);
+  } else if (type === 'park') {
+    const cx = bx + BLOCK / 2, cy = by + BLOCK / 2;
+    blk.fountain = Math.random() < 0.6;
+    if (blk.fountain) addProp('fountain', cx, cy);
+    for (let k = 0; k < randi(7, 11); k++) {
+      for (let tr = 0; tr < 10; tr++) {
+        const x = rand(ix + 6, ix + iw - 6), y = rand(iy + 6, iy + iw - 6);
+        const u = (x - bx) / BLOCK, v = (y - by) / BLOCK;
+        if (Math.abs(u - v) < 0.12 || Math.abs(u + v - 1) < 0.12 || Math.hypot(x - cx, y - cy) < 46) continue;   // не на дорожках
+        addProp(Math.random() < 0.7 ? 'tree' : 'bush', x, y); break;
+      }
+    }
+    for (const [dx, dy, a] of [[-40, -40, Math.PI / 4], [40, 40, Math.PI / 4], [40, -40, -Math.PI / 4], [-40, 40, -Math.PI / 4]]) if (Math.random() < 0.7) { const b = addProp('bench', cx + dx + 12, cy + dy - 12 * Math.sign(dx * dy)); b.rot = a; }
+  } else if (type === 'parking') {
+    blk.rows = [];
+    const vert = Math.random() < 0.5; blk.vert = vert;
+    for (let row = 0; row < 2; row++) {
+      const n = 6;
+      for (let k = 0; k < n; k++) {
+        const along = ix + 16 + k * ((iw - 32) / (n - 1)), across = row ? iy + iw - 28 : iy + 28;
+        const x = vert ? across : along, y = vert ? along : across;
+        blk.rows.push({ x, y });
+        if (Math.random() < 0.55) {
+          const ang = (vert ? 0 : Math.PI / 2) + (row ? Math.PI : 0) + (Math.random() < 0.5 ? Math.PI : 0);
+          cars.push(makeCar(x, y, ang, choice(['sedan', 'sedan', 'van', 'sport', 'taxi'])));
+        }
+      }
+    }
+    addBuilding(bx + BLOCK / 2 - 9, by + BLOCK / 2 - 9, 18, 18, { color: '#d7ccc8', hgt: 1, plain: true, booth: true });
+  } else if (type === 'plaza') {
+    const cx = bx + BLOCK / 2, cy = by + BLOCK / 2;
+    addProp(Math.random() < 0.5 ? 'fountain' : 'statue', cx, cy);
+    for (const [dx, dy] of [[-62, -62], [62, -62], [-62, 62], [62, 62]]) addProp('tree', cx + dx, cy + dy);
+    for (const [dx, dy, a] of [[0, -56, 0], [0, 56, 0], [-56, 0, Math.PI / 2], [56, 0, Math.PI / 2]]) { const b = addProp('bench', cx + dx, cy + dy); b.rot = a; }
+  } else if (type === 'gas') {
+    // АЗС: магазинчик в глубине, навес и колонки (взрываются!)
+    const side = randi(0, 3);
+    const kw = 74, kh = 42;
+    let kx = bx + BLOCK / 2 - kw / 2, ky = iy + 4;
+    if (side === 1) ky = iy + iw - kh - 4;
+    addBuilding(kx, ky, kw, kh, { color: '#eceff1', hgt: 1, plain: true, gasShop: true });
+    const cy = side === 1 ? iy + iw * 0.36 : iy + iw * 0.64, cx = bx + BLOCK / 2;
+    overlays.push({ kind: 'canopy', x: cx - 70, y: cy - 34, w: 140, h: 68 });
+    for (const dx of [-38, 38]) for (const dy of [-12, 12]) addProp('pump', cx + dx, cy + dy);
+  } else if (type === 'court') {
+    blk.courtColor = choice(['#2e6b9e', '#3d7a45', '#a0522d']);
+    addProp('bench', bx + BLOCK / 2, iy + iw - 2);
+  } else {
+    // стройка: каркас будущего дома, кран, кучи материалов
+    const fw = rand(90, 120), fh = rand(80, 110), fx = ix + rand(10, iw - fw - 10), fy = iy + rand(10, iw - fh - 10);
+    addBuilding(fx, fy, fw, fh, { plain: true, frame: true, color: '#8d8d8d', hgt: 2 });
+    overlays.push({ kind: 'crane', x: fx + fw + 10 > ix + iw ? fx - 12 : fx + fw + 12, y: fy + fh / 2, a: rand(0, TAU), len: rand(120, 170) });
+    for (let k = 0; k < 4; k++) addProp(choice(['cone', 'cone', 'trash']), ix + rand(10, iw - 10), iy + rand(10, iw - 10));
+  }
+}
+// светофоры на каждом внутреннем перекрёстке: по одному на подход, справа от полосы
+function genTrafficLights() {
+  tlMap = {};
+  const o = ROAD / 2 + 9;
+  for (let ii = 1; ii < CELLS; ii++) for (let jj = 1; jj < CELLS; jj++) {
+    const cx = ii * PITCH, cy = jj * PITCH;
+    const defs = [
+      { axis: 'h', sign: 1, px: cx - o, py: cy + o, hx: cx - ROAD / 2 - 4, hy: cy + 22 },
+      { axis: 'h', sign: -1, px: cx + o, py: cy - o, hx: cx + ROAD / 2 + 4, hy: cy - 22 },
+      { axis: 'v', sign: 1, px: cx - o, py: cy - o, hx: cx - 22, hy: cy - ROAD / 2 - 4 },
+      { axis: 'v', sign: -1, px: cx + o, py: cy + o, hx: cx + 22, hy: cy + ROAD / 2 + 4 },
+    ];
+    for (const d of defs) {
+      const pr = addProp('tlight', d.px, d.py);
+      pr.tl = { ix: ii, iy: jj, axis: d.axis, sign: d.sign, hx: d.hx, hy: d.hy };
+      tlMap[ii + ',' + jj + ',' + d.axis + ',' + d.sign] = pr;
+    }
+  }
+}
+// цикл: зелёный по горизонтали → жёлтый → все красные → зелёный по вертикали → ...
+const TL_CYCLE = 15;
+function tlState(ix, iy, axis) {
+  const t = (time + ((ix * 3 + iy * 5) % 5) * 3) % TL_CYCLE;
+  const tt = axis === 'h' ? t : (t + TL_CYCLE / 2) % TL_CYCLE;
+  return tt < 5.6 ? 'g' : tt < 7 ? 'y' : 'r';
+}
+const TL_COL = { g: '60,255,120', y: '255,200,40', r: '255,50,40' };
+function drawTrafficLights(layer) {
+  const vx = cam.x + viewW / 2, vy = cam.y + viewH / 2, R = Math.max(viewW, viewH) / Math.min(1, cam.zoom) * 0.75 + 80;
+  for (const k in tlMap) {
+    const pr = tlMap[k];
+    if (!pr.alive) continue;
+    const tl = pr.tl;
+    if (Math.abs(tl.hx - vx) > R || Math.abs(tl.hy - vy) > R) continue;
+    const st = tlState(tl.ix, tl.iy, tl.axis), col = TL_COL[st];
+    if (layer === 0) {
+      // свет на асфальте
+      const g = ctx.createRadialGradient(tl.hx, tl.hy, 2, tl.hx, tl.hy, 46);
+      g.addColorStop(0, 'rgba(' + col + ',0.5)'); g.addColorStop(0.45, 'rgba(' + col + ',0.16)'); g.addColorStop(1, 'rgba(' + col + ',0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(tl.hx, tl.hy, 46, 0, TAU); ctx.fill();
+    } else {
+      // кронштейн от столба и головка светофора
+      ctx.strokeStyle = '#263238'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(pr.x, pr.y); ctx.lineTo(tl.hx, tl.hy); ctx.stroke();
+      const horiz = tl.axis === 'v';
+      ctx.fillStyle = '#1c1f22';
+      if (horiz) rr(ctx, tl.hx - 9, tl.hy - 4, 18, 8, 2); else rr(ctx, tl.hx - 4, tl.hy - 9, 8, 18, 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(' + col + ',1)';
+      ctx.beginPath(); ctx.arc(tl.hx, tl.hy, 3, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(' + col + ',0.35)'; ctx.beginPath(); ctx.arc(tl.hx, tl.hy, 7, 0, TAU); ctx.fill();
+    }
+  }
+}
+// сигнал для машины трафика перед ближайшим перекрёстком
+function trafficLightAhead(c) {
+  const d = c.aiData;
+  const ix = Math.round(d.wp.x / PITCH), iy = Math.round(d.wp.y / PITCH);
+  const pr = tlMap[ix + ',' + iy + ',' + d.axis + ',' + d.sign];
+  if (!pr || !pr.alive) return null;
+  const along = d.axis === 'h' ? (ix * PITCH - c.x) * d.sign : (iy * PITCH - c.y) * d.sign;
+  return { st: tlState(ix, iy, d.axis), gap: along - c.len / 2 - (ROAD / 2 + 22) };
+}
+// ---- отрисовка крыш ----
+function drawRoofDetail(d, b) {
+  switch (d.t) {
+    case 'ac':
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(d.x + 2, d.y + 2, d.w, d.h);
+      ctx.fillStyle = '#b0bec5'; ctx.fillRect(d.x, d.y, d.w, d.h);
+      ctx.fillStyle = '#78909c'; ctx.beginPath(); ctx.arc(d.x + d.w / 2, d.y + d.h / 2, Math.min(d.w, d.h) * 0.36, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#455a64'; ctx.lineWidth = 1; ctx.beginPath();
+      ctx.moveTo(d.x + d.w / 2 - 3, d.y + d.h / 2); ctx.lineTo(d.x + d.w / 2 + 3, d.y + d.h / 2); ctx.stroke(); break;
+    case 'vent':
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(d.x + 1.5, d.y + 1.5, d.w, d.h);
+      ctx.fillStyle = '#90a4ae'; ctx.fillRect(d.x, d.y, d.w, d.h); ctx.fillStyle = '#37474f'; ctx.fillRect(d.x + 2, d.y + 2, d.w - 4, d.h - 4); break;
+    case 'tank': {
+      const cx = d.x + d.w / 2, cy = d.y + d.h / 2, r = d.w / 2;
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.arc(cx + 5, cy + 5, r, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#8d6e63'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#5d4037'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(cx, cy, r * 0.7, 0, TAU); ctx.stroke();
+      ctx.fillStyle = '#6d4c41'; ctx.beginPath(); ctx.moveTo(cx, cy - r * 0.45); ctx.lineTo(cx + r * 0.4, cy + r * 0.25); ctx.lineTo(cx - r * 0.4, cy + r * 0.25); ctx.closePath(); ctx.fill(); break;
+    }
+    case 'sky':
+      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(d.x - 1, d.y - 1, d.w + 2, d.h + 2);
+      ctx.fillStyle = 'rgba(150,205,235,0.75)'; ctx.fillRect(d.x, d.y, d.w, d.h);
+      ctx.strokeStyle = 'rgba(40,60,80,0.6)'; ctx.lineWidth = 1;
+      for (let x = d.x + 6; x < d.x + d.w - 1; x += 6) { ctx.beginPath(); ctx.moveTo(x, d.y); ctx.lineTo(x, d.y + d.h); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(d.x + 1, d.y + 1, d.w * 0.4, 2); break;
+    case 'stair':
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(d.x + 4, d.y + 4, d.w, d.h);
+      ctx.fillStyle = shadeColor(b.color, 0.85); ctx.fillRect(d.x, d.y, d.w, d.h);
+      ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(d.x, d.y, d.w, 2);
+      ctx.fillStyle = '#4e342e'; ctx.fillRect(d.x + d.w / 2 - 3, d.y + d.h - 2, 6, 2); break;
+    case 'solar':
+      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(d.x + 2, d.y + 2, d.w, d.h);
+      ctx.fillStyle = '#1a3a6b'; ctx.fillRect(d.x, d.y, d.w, d.h);
+      ctx.strokeStyle = 'rgba(160,200,255,0.45)'; ctx.lineWidth = 0.8;
+      for (let x = d.x; x <= d.x + d.w; x += d.w / 4) { ctx.beginPath(); ctx.moveTo(x, d.y); ctx.lineTo(x, d.y + d.h); ctx.stroke(); }
+      for (let y = d.y; y <= d.y + d.h; y += d.h / 2) { ctx.beginPath(); ctx.moveTo(d.x, y); ctx.lineTo(d.x + d.w, y); ctx.stroke(); } break;
+    case 'garden':
+      ctx.fillStyle = '#6d4c41'; ctx.fillRect(d.x, d.y, d.w, d.h);
+      ctx.fillStyle = '#558b2f'; ctx.fillRect(d.x + 2, d.y + 2, d.w - 4, d.h - 4);
+      ctx.fillStyle = '#7cb342';
+      for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.arc(d.x + 6 + (k % 2) * (d.w - 12), d.y + 6 + (k >> 1) * (d.h - 12), 4, 0, TAU); ctx.fill(); } break;
+    case 'heli': {
+      const cx = d.x + d.w / 2, cy = d.y + d.h / 2;
+      ctx.fillStyle = '#546e7a'; ctx.beginPath(); ctx.arc(cx, cy, d.w / 2, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#f5d76e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, d.w / 2 - 4, 0, TAU); ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.font = '900 20px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('H', cx, cy + 1); ctx.textBaseline = 'alphabetic'; break;
+    }
+  }
+}
+function drawRoof(b) {
+  const wall = 3 + b.hgt * 2;
+  ctx.fillStyle = shadeColor(b.color, 0.62); ctx.fillRect(b.x, b.y, b.w, b.h);                     // стены (видны снизу и справа)
+  ctx.fillStyle = shadeColor(b.color, 0.82); ctx.fillRect(b.x, b.y, b.w - wall, b.h - wall);      // парапет
+  ctx.fillStyle = b.color; ctx.fillRect(b.x + 3, b.y + 3, b.w - wall - 6, b.h - wall - 6);         // крыша
+  ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(b.x, b.y, b.w - wall, 2); ctx.fillRect(b.x, b.y, 2, b.h - wall);
+  if (b.frame) {
+    // каркас стройки: перекрытия и балки
+    ctx.fillStyle = '#9e9e9e'; ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.fillStyle = '#7d6e5d'; ctx.fillRect(b.x + 6, b.y + 6, b.w - 12, b.h - 12);
+    ctx.strokeStyle = '#e0a526'; ctx.lineWidth = 3;
+    for (let x = b.x + 4; x < b.x + b.w; x += 24) { ctx.beginPath(); ctx.moveTo(x, b.y + 2); ctx.lineTo(x, b.y + b.h - 2); ctx.stroke(); }
+    for (let y = b.y + 4; y < b.y + b.h; y += 24) { ctx.beginPath(); ctx.moveTo(b.x + 2, y); ctx.lineTo(b.x + b.w - 2, y); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(160,160,160,0.85)'; ctx.fillRect(b.x + 4, b.y + 4, b.w * 0.45, b.h * 0.5);
+    return;
+  }
+  if (b.booth) { ctx.fillStyle = '#ffca28'; ctx.fillRect(b.x + 2, b.y + 2, b.w - 4, 4); return; }
+  if (b.gasShop) {
+    ctx.fillStyle = '#e53935'; ctx.fillRect(b.x, b.y + b.h - 10, b.w, 6);
+    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10px Arial'; ctx.textAlign = 'center'; ctx.fillText('24/7', b.x + b.w / 2, b.y + b.h / 2);
+    ctx.fillStyle = '#b0bec5'; ctx.fillRect(b.x + 6, b.y + 6, 14, 10); ctx.fillRect(b.x + b.w - 20, b.y + 6, 14, 10);
+    return;
+  }
+  for (const t of b.tiers) {
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(t.x + 6, t.y + 6, t.w, t.h);
+    ctx.fillStyle = shadeColor(b.color, 0.7); ctx.fillRect(t.x, t.y, t.w, t.h);
+    ctx.fillStyle = t.color; ctx.fillRect(t.x, t.y, t.w - 4, t.h - 4);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(t.x, t.y, t.w - 4, 2);
+  }
+  for (const d of b.details) drawRoofDetail(d, b);
+}
+function drawOverlays() {
+  for (const o of overlays) {
+    if (o.kind === 'canopy') {
+      const near = player && player.x > o.x - 10 && player.x < o.x + o.w + 10 && player.y > o.y - 10 && player.y < o.y + o.h + 10;
+      ctx.globalAlpha = near ? 0.35 : 0.95;
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(o.x + 6, o.y + 7, o.w, o.h);
+      ctx.fillStyle = '#eceff1'; ctx.fillRect(o.x, o.y, o.w, o.h);
+      ctx.fillStyle = '#e53935'; ctx.fillRect(o.x, o.y, o.w, 6); ctx.fillRect(o.x, o.y + o.h - 6, o.w, 6);
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      for (let k = 0; k < 4; k++) ctx.fillRect(o.x + 14 + k * 32, o.y + o.h / 2 - 3, 20, 6);
+      ctx.fillStyle = '#c62828'; ctx.font = '900 13px Arial'; ctx.textAlign = 'center'; ctx.fillText('FUEL', o.x + o.w / 2, o.y + o.h / 2 - 9);
+      ctx.globalAlpha = 1;
+    } else if (o.kind === 'crane') {
+      const a = o.a + Math.sin(time * 0.15) * 0.6, ex = o.x + Math.cos(a) * o.len, ey = o.y + Math.sin(a) * o.len;
+      ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(o.x + 14, o.y + 16); ctx.lineTo(ex + 14, ey + 16); ctx.stroke();
+      ctx.fillStyle = '#f9a825'; ctx.fillRect(o.x - 8, o.y - 8, 16, 16);
+      ctx.strokeStyle = '#f9a825'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(o.x - Math.cos(a) * 30, o.y - Math.sin(a) * 30); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.strokeStyle = '#c17900'; ctx.lineWidth = 1;
+      for (let k = 0; k < o.len; k += 10) { const x = o.x + Math.cos(a) * k, y = o.y + Math.sin(a) * k; ctx.beginPath(); ctx.moveTo(x - Math.sin(a) * 3, y + Math.cos(a) * 3); ctx.lineTo(x + Math.cos(a) * 10 + Math.sin(a) * 3, y + Math.sin(a) * 10 - Math.cos(a) * 3); ctx.stroke(); }
+      ctx.fillStyle = '#616161'; ctx.fillRect(o.x - Math.cos(a) * 34 - 6, o.y - Math.sin(a) * 34 - 6, 12, 12);
+      ctx.strokeStyle = '#333'; ctx.lineWidth = 1; const hx = o.x + Math.cos(a) * o.len * 0.7, hy = o.y + Math.sin(a) * o.len * 0.7;
+      ctx.fillStyle = '#795548'; ctx.fillRect(hx - 5, hy - 5, 10, 10);
+    }
+  }
+}
+// фон кварталов (рисуется один раз в groundCanvas)
+function renderBlockGround(g, blk) {
+  const { x: bx, y: by } = blk, ix = bx + 22, iy = by + 22, iw = BLOCK - 44;
+  switch (blk.type) {
+    case 'towers': g.fillStyle = '#8e959b'; g.fillRect(ix, iy, iw, iw); break;
+    case 'lshape': g.fillStyle = '#8e959b'; g.fillRect(ix, iy, iw, iw); break;
+    case 'park': {
+      g.fillStyle = '#5f9a4a'; g.fillRect(ix, iy, iw, iw);
+      for (let k = 0; k < 40; k++) { g.fillStyle = 'rgba(' + randi(40, 90) + ',' + randi(110, 160) + ',' + randi(30, 70) + ',0.35)'; g.beginPath(); g.arc(ix + rand(0, iw), iy + rand(0, iw), rand(4, 14), 0, TAU); g.fill(); }
+      g.strokeStyle = '#cdbb8e'; g.lineWidth = 14; g.lineCap = 'butt';
+      g.beginPath(); g.moveTo(ix, iy); g.lineTo(ix + iw, iy + iw); g.moveTo(ix + iw, iy); g.lineTo(ix, iy + iw); g.stroke();
+      g.beginPath(); g.arc(bx + BLOCK / 2, by + BLOCK / 2, 40, 0, TAU); g.fillStyle = '#cdbb8e'; g.fill();
+      g.strokeStyle = 'rgba(0,0,0,0.1)'; g.lineWidth = 1; g.beginPath(); g.arc(bx + BLOCK / 2, by + BLOCK / 2, 40, 0, TAU); g.stroke();
+      break;
+    }
+    case 'parking': {
+      g.fillStyle = '#4a4f57'; g.fillRect(ix, iy, iw, iw);
+      g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 2;
+      const n = 6, step = (iw - 32 + 22) / (n - 1) * ((iw - 32) / (iw - 10));
+      for (let row = 0; row < 2; row++) for (let k = 0; k <= n; k++) {
+        const along = ix + 16 + (k - 0.5) * ((iw - 32 + 4) / (n - 1)) - 2, a0 = row ? iy + iw - 56 : iy, a1 = row ? iy + iw : iy + 56;
+        g.beginPath();
+        if (blk.vert) { g.moveTo(a0 + 2, along); g.lineTo(a1 - 2, along); } else { g.moveTo(along, a0 + 2); g.lineTo(along, a1 - 2); }
+        g.stroke();
+      }
+      g.fillStyle = 'rgba(255,255,255,0.08)'; for (let k = 0; k < 10; k++) { g.beginPath(); g.ellipse(ix + rand(10, iw - 10), iy + rand(10, iw - 10), rand(5, 12), rand(3, 7), rand(0, 3), 0, TAU); g.fill(); }
+      g.fillStyle = 'rgba(0,0,0,0.25)'; for (let k = 0; k < 6; k++) { g.beginPath(); g.ellipse(ix + rand(10, iw - 10), iy + rand(10, iw - 10), rand(4, 9), rand(3, 6), rand(0, 3), 0, TAU); g.fill(); }
+      break;
+    }
+    case 'plaza': {
+      for (let x = 0; x < iw; x += 16) for (let y = 0; y < iw; y += 16) { g.fillStyle = ((x + y) / 16) % 2 ? '#c2b8a6' : '#b3a994'; g.fillRect(ix + x, iy + y, 16, 16); }
+      g.strokeStyle = '#8d8270'; g.lineWidth = 3; g.beginPath(); g.arc(bx + BLOCK / 2, by + BLOCK / 2, 44, 0, TAU); g.stroke();
+      for (const [dx, dy] of [[-62, -62], [62, -62], [-62, 62], [62, 62]]) { g.fillStyle = '#6d4c41'; g.fillRect(bx + BLOCK / 2 + dx - 15, by + BLOCK / 2 + dy - 15, 30, 30); g.fillStyle = '#5f8f45'; g.fillRect(bx + BLOCK / 2 + dx - 12, by + BLOCK / 2 + dy - 12, 24, 24); }
+      break;
+    }
+    case 'gas': {
+      g.fillStyle = '#a4aab0'; g.fillRect(ix, iy, iw, iw);
+      g.strokeStyle = 'rgba(0,0,0,0.12)'; g.lineWidth = 1;
+      for (let x = ix; x < ix + iw; x += 24) { g.beginPath(); g.moveTo(x, iy); g.lineTo(x, iy + iw); g.stroke(); }
+      for (let y = iy; y < iy + iw; y += 24) { g.beginPath(); g.moveTo(ix, y); g.lineTo(ix + iw, y); g.stroke(); }
+      g.fillStyle = 'rgba(40,30,20,0.18)'; for (let k = 0; k < 8; k++) { g.beginPath(); g.ellipse(ix + rand(20, iw - 20), iy + rand(20, iw - 20), rand(4, 10), rand(3, 6), rand(0, 3), 0, TAU); g.fill(); }
+      break;
+    }
+    case 'court': {
+      g.fillStyle = '#8e959b'; g.fillRect(ix, iy, iw, iw);
+      const cx = ix + 16, cy = iy + 30, cw = iw - 32, ch = iw - 60;
+      g.fillStyle = blk.courtColor; g.fillRect(cx, cy, cw, ch);
+      g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 2; g.strokeRect(cx + 4, cy + 4, cw - 8, ch - 8);
+      g.beginPath(); g.moveTo(cx + cw / 2, cy + 4); g.lineTo(cx + cw / 2, cy + ch - 4); g.stroke();
+      g.beginPath(); g.arc(cx + cw / 2, cy + ch / 2, 16, 0, TAU); g.stroke();
+      g.beginPath(); g.arc(cx + 4, cy + ch / 2, 34, -Math.PI / 2, Math.PI / 2); g.stroke();
+      g.beginPath(); g.arc(cx + cw - 4, cy + ch / 2, 34, Math.PI / 2, Math.PI * 1.5); g.stroke();
+      g.fillStyle = '#ff7043'; g.fillRect(cx + 4, cy + ch / 2 - 6, 4, 12); g.fillRect(cx + cw - 8, cy + ch / 2 - 6, 4, 12);
+      g.strokeStyle = 'rgba(40,40,40,0.6)'; g.setLineDash([2, 2]); g.strokeRect(cx - 4, cy - 4, cw + 8, ch + 8); g.setLineDash([]);
+      break;
+    }
+    case 'construction': {
+      g.fillStyle = '#8b7355'; g.fillRect(ix, iy, iw, iw);
+      for (let k = 0; k < 30; k++) { g.fillStyle = 'rgba(' + randi(90, 130) + ',' + randi(70, 100) + ',' + randi(40, 70) + ',0.4)'; g.beginPath(); g.arc(ix + rand(0, iw), iy + rand(0, iw), rand(4, 16), 0, TAU); g.fill(); }
+      g.strokeStyle = 'rgba(60,45,30,0.4)'; g.lineWidth = 3; g.setLineDash([4, 4]);
+      g.beginPath(); g.moveTo(ix + 10, iy + iw - 10); g.bezierCurveTo(ix + iw * 0.3, iy + iw * 0.4, ix + iw * 0.7, iy + iw * 0.9, ix + iw - 10, iy + 30); g.stroke(); g.setLineDash([]);
+      g.strokeStyle = '#fbc02d'; g.lineWidth = 3; g.setLineDash([10, 6]); g.strokeRect(ix + 2, iy + 2, iw - 4, iw - 4); g.setLineDash([]);
+      break;
+    }
+  }
+  for (const y of blk.yard) {
+    if (y.t === 'alley') {
+      g.fillStyle = '#5a6068'; g.fillRect(y.x, y.y, y.w, y.h);
+      g.fillStyle = 'rgba(0,0,0,0.15)'; for (let k = 0; k < 4; k++) g.fillRect(y.x + rand(0, y.w - 6), y.y + rand(0, y.h - 6), 6, 6);
+    } else if (y.t === 'lawn') {
+      g.fillStyle = '#5f9a4a'; g.fillRect(y.x + 4, y.y + 4, y.w - 8, y.h - 8);
+      g.fillStyle = '#cdbb8e'; g.fillRect(y.x + 4, y.y + y.h / 2 - 5, y.w - 8, 10);
+    }
+  }
+}
+function renderMinimapCanvas() {
+  const S = MM / WORLD;
+  minimapCanvas = document.createElement('canvas'); minimapCanvas.width = MM * 2; minimapCanvas.height = MM * 2;
+  const g = minimapCanvas.getContext('2d'); g.scale(2 * S, 2 * S);
+  g.fillStyle = '#3b4048'; g.fillRect(0, 0, WORLD, WORLD);
+  const col = { park: '#4e8a3d', plaza: '#a89f8c', parking: '#4a4f57', gas: '#9aa0a6', court: '#5b7f9e', construction: '#8b7355', towers: '#7f878e', lshape: '#7f878e' };
+  for (let i = 0; i < CELLS; i++) for (let j = 0; j < CELLS; j++) { g.fillStyle = '#8a9198'; g.fillRect(i * PITCH + ROAD / 2, j * PITCH + ROAD / 2, BLOCK, BLOCK); }
+  for (const b of blocks) { g.fillStyle = col[b.type] || '#7f878e'; g.fillRect(b.x + 22, b.y + 22, BLOCK - 44, BLOCK - 44); }
+  for (const b of buildings) { g.fillStyle = b.hospital ? '#eef1f4' : b.station ? '#3d4f73' : b.shop ? '#2b2b30' : '#c3c8cd'; g.fillRect(b.x, b.y, b.w, b.h); }
 }
 
 // ================= ФАБРИКИ =================
@@ -504,7 +922,7 @@ function makePlayer() {
     walkPhase: 0, animSpeed: 0, state: 'foot', car: null, moveAng: -Math.PI/2,
     dead: false, fallT: 0, fallAngle: 0, pose: 0, bloodT: 0,
     health: 100, lastDmg: -99, punchT: 0, punchCd: 0, shootCd: 0, gunT: 0,
-    weapon: 'pistol', ammo: { fists: Infinity, pistol: 90 }, armor: 0, wCd: 0, swingT: 0, swingDur: 0.2, throwT: 0,
+    anim: null, weapon: 'pistol', ammo: { fists: Infinity, pistol: 90 }, armor: 0, wCd: 0, swingT: 0, swingDur: 0.2, throwT: 0,
     wSwitchT: 0, panicCd: 0, spin: 0, trigHeld: false, recoil: 0, driveT: 0, driveAng: 0, noDriveHintT: 0,
     skin: '#f1c27d', shirt: '#8e44ad', pants: '#2c3e50', hair: '#f1c40f', cap: true,
   };
@@ -653,6 +1071,7 @@ function explode(x, y, radius, byPlayer) {
     if (d < radius) knockPed(p, (p.x - x) / Math.max(d, 1) * 260, (p.y - y) / Math.max(d, 1) * 260, true, byPlayer);
     else if (d < radius * 2.2) pedFlee(p, x, y);
   }
+  for (const pr of props) if (pr.alive && !HARD_PROPS[pr.type] && dist2(pr.x, pr.y, x, y) < (radius * 0.7) ** 2) destroyProp(pr, byPlayer ? null : { driver: null });
   const pd = Math.hypot(player.x - x, player.y - y);
   if (pd < radius) damagePlayer((1 - pd / radius) * 70);
   // хаос засчитывается игроку, только если взрыв — его рук дело
@@ -699,10 +1118,12 @@ function collideBuildings(e, r) {
     }
   }
 }
+const SOLID_PROPS = { tree: 1, lamp: 1, bench: 1, pump: 1, fountain: 1, statue: 1, dumpster: 1, tlight: 1 };
+const HARD_PROPS = { tree: 1, fountain: 1, statue: 1 };   // не ломаются
 function collidePropsSolid(e) {
   for (const p of props) {
     if (!p.alive) continue;
-    if (p.type !== 'tree' && p.type !== 'lamp' && p.type !== 'bench') continue;
+    if (!SOLID_PROPS[p.type]) continue;
     const rr = p.r + (e.r || 11);
     const d2 = dist2(e.x, e.y, p.x, p.y);
     if (d2 < rr * rr && d2 > 0.01) {
@@ -747,9 +1168,9 @@ function collideCarProps(c) {
     const d2 = dist2(c.x, c.y, p.x, p.y);
     const rr = c.wid * 0.7 + p.r;
     if (d2 > rr * rr) continue;
-    if (p.type === 'tree' || p.type === 'lamp' || p.type === 'bench') {
+    if (SOLID_PROPS[p.type]) {
       if (cs > 40) {
-        if (p.type === 'tree') {
+        if (HARD_PROPS[p.type]) {
           const d = Math.sqrt(d2) || 1;
           const ux = (c.x - p.x) / d, uy = (c.y - p.y) / d;
           c.x = p.x + ux * rr; c.y = p.y + uy * rr;
@@ -788,6 +1209,21 @@ function destroyProp(p, c) {
   } else if (p.type === 'bench') {
     spawnParticles(p.x, p.y, 12, { type: 'debris', color: '#8d6e63', spMin: 60, spMax: 240, lifeMin: 0.4, lifeMax: 1.1, sMin: 3, sMax: 7, grav: 350 });
     Snd.crash(0.2);
+  } else if (p.type === 'pump') {
+    // бензоколонка: взрыв и пожар, может зацепить соседние
+    pendingBooms.push({ x: p.x, y: p.y, t: rand(0.05, 0.25), byPlayer: mine });
+    addFire(p.x, p.y, 40, 7, mine);
+    addFloater(p.x, p.y - 14, 'БАБАХ!', '#ff7043');
+  } else if (p.type === 'dumpster') {
+    spawnParticles(p.x, p.y, 16, { type: 'debris', color: '#2e7d32', spMin: 60, spMax: 240, lifeMin: 0.4, lifeMax: 1.1, sMin: 3, sMax: 7, grav: 350 });
+    spawnParticles(p.x, p.y, 10, { type: 'debris', color: '#795548', spMin: 60, spMax: 200, lifeMin: 0.4, lifeMax: 1, sMin: 2, sMax: 5, grav: 350 });
+    spawnMoney(p.x, p.y, randi(30, 90)); Snd.crash(0.3);
+  } else if (p.type === 'bush') {
+    spawnParticles(p.x, p.y, 12, { type: 'debris', color: '#558b2f', spMin: 40, spMax: 160, lifeMin: 0.3, lifeMax: 0.9, sMin: 2, sMax: 5, grav: 200 });
+  } else if (p.type === 'tlight') {
+    spawnParticles(p.x, p.y, 10, { type: 'spark', color: '#ffeaa7', spMin: 60, spMax: 220, lifeMin: 0.2, lifeMax: 0.5, sMin: 1.5, sMax: 3, grav: 200 });
+    spawnParticles(p.x, p.y, 6, { type: 'debris', color: '#263238', spMin: 60, spMax: 200, lifeMin: 0.4, lifeMax: 1, sMin: 2, sMax: 4, grav: 350 });
+    Snd.crash(0.25);
   } else if (p.type === 'hydrant') {
     hydrants.push({ x: p.x, y: p.y, t: 18 });
     spawnMoney(p.x, p.y, randi(20, 60));
@@ -928,6 +1364,17 @@ function nextWp(c, axis, sign) {
   const w = nextIntersectionRaw(c, axis, sign);
   return { x: clamp(w.x, 0, WORLD), y: clamp(w.y, 0, WORLD) };
 }
+function randomLook() {
+  const c = choice(PED_COLORS);
+  return { skin: choice(SKINS), shirt: c.shirt, pants: c.pants, hair: choice(HAIRS), cap: Math.random() < 0.25 };
+}
+const COP_LOOK = { skin: '#e0ac69', shirt: '#1f3c88', pants: '#141c30', hair: '#0d1730', cap: true, cop: true };
+// кто сидит за рулём (для отрисовки и угона)
+function carDriverLook(c) {
+  if (c.driver === player) return player;
+  if (c.ai === 'cop' || (c.cop && player.anim && player.anim.car === c)) return c.cop && !c.cop.deployed ? COP_LOOK : null;
+  return c.occupant || null;
+}
 function spawnTraffic(anywhere) {
   const vert = Math.random() < 0.5;
   const roadIdx = randi(0, CELLS);
@@ -943,7 +1390,7 @@ function spawnTraffic(anywhere) {
   else { y = clamp(Math.round(y / PITCH) * PITCH, 0, WORLD); axis = 'h'; }
   const sign = Math.random() < 0.5 ? 1 : -1;
   const c = makeCar(x, y, axis === 'h' ? (sign > 0 ? 0 : Math.PI) : (sign > 0 ? Math.PI / 2 : -Math.PI / 2), choice(['sedan','sedan','van','taxi','sport']));
-  c.ai = 'traffic';
+  c.ai = 'traffic'; c.occupant = randomLook();
   c.aiData = { axis, sign, wp: nextWp(c, axis, sign) };
   cars.push(c);
 }
@@ -981,6 +1428,16 @@ function updateTraffic(c, dt) {
     const dx = player.x - c.x, dy = player.y - c.y;
     const ahead = dx * fx + dy * fy, side = Math.abs(-dx * fy + dy * fx);
     if (ahead > 0 && ahead < 70 && side < 22) { throttle = 0; brake = true; }
+  }
+  // светофор: на красный стоим у стоп-линии, на жёлтый — тормозим, если успеваем
+  const tl = trafficLightAhead(c);
+  c.redLight = false;
+  if (tl && tl.st !== 'g' && tl.gap > -6) {
+    const v = Math.max(0, c.vx * fx + c.vy * fy), stopD = v * v / 800 + 4;
+    if (tl.st === 'r' || tl.gap > stopD + 6) {
+      if (tl.gap < stopD + 8) { throttle = 0; brake = true; c.redLight = true; }
+      else if (tl.gap < 110) throttle = Math.min(throttle, 0.3);
+    }
   }
   updateCar(c, dt, { throttle, brake, steer, handbrake: false, noReverse: true });
 }
@@ -1561,7 +2018,7 @@ function doMelee(w) {
     hit = true;
   }
   if (w.breaks) for (const pr of props) {
-    if (!pr.alive || pr.type === 'tree') continue;
+    if (!pr.alive || HARD_PROPS[pr.type]) continue;
     const dx = pr.x - player.x, dy = pr.y - player.y, d = Math.hypot(dx, dy);
     if (d < w.range + pr.r && Math.abs(angDiff(Math.atan2(dy, dx), player.angle)) < w.arc / 2) { destroyProp(pr, null); hit = true; }
   }
@@ -1595,7 +2052,7 @@ function doGravityWave(sx, sy, a) {
     if (c.ai === 'traffic') c.ai = null;
     damageCar(c, 12 + 30 * k, true);
   }
-  for (const pr of props) if (pr.alive && pr.type !== 'tree' && inCone(pr.x, pr.y, 0) >= 0) destroyProp(pr, null);
+  for (const pr of props) if (pr.alive && !HARD_PROPS[pr.type] && inCone(pr.x, pr.y, 0) >= 0) destroyProp(pr, null);
   addCombo();
 }
 // ----- метательное, ракеты -----
@@ -1797,7 +2254,7 @@ function handDot(p, x, y) { ctx.fillStyle = p.skin; ctx.beginPath(); ctx.arc(x, 
 // поза игрока с оружием: arms — руки до корпуса, after — оружие и кисти поверх
 function playerPose(p, armSw) {
   const w = weaponDef();
-  if (p.handsUp || p.state === 'arrested' || w.id === 'fists') return null;
+  if (p.handsUp || p.state === 'arrested' || w.id === 'fists' || p.anim) return null;
   if (w.kind === 'melee' && !w.top) {
     if (w.id === 'knife') {
       let hx = 6, hy = 8, a = 0.25;
@@ -2119,36 +2576,173 @@ function refreshShop() {
 }
 
 // ================= ИГРОК =================
+// ===== Посадка в машину: подойти к двери → открыть → (вытащить водителя) → сесть → закрыть =====
+function carLocal(c, lx, ly) {
+  const ca = Math.cos(c.angle), sa = Math.sin(c.angle);
+  return { x: c.x + ca * lx - sa * ly, y: c.y + sa * lx + ca * ly };
+}
+function doorPoint(c, side, out) { return carLocal(c, -c.len * 0.15, side * (c.wid / 2 + out)); }
+function seatPoint(c, side) { return carLocal(c, c.len * 0.02, side * c.wid * 0.17); }
+function pickDoorSide(c, prefer) {
+  for (const sd of [prefer, -prefer]) { const d = doorPoint(c, sd, 12); if (!pointInBuilding(d.x, d.y) && d.x > 10 && d.y > 10 && d.x < WORLD - 10 && d.y < WORLD - 10) return sd; }
+  return prefer;
+}
 function tryEnterExit() {
   if (gameState === 'shop') { closeShop(); return; }
   if (gameState !== 'playing') return;
+  if (player.anim) { if (player.anim.type === 'enter' && player.anim.phase === 'walk') cancelEnter(); return; }
+  if (player.state === 'driving' && player.car) { startExit(); return; }
   if (nearShop()) { openShop(); return; }
-  if (player.state === 'driving' && player.car) {
-    const c = player.car;
-    const px = c.x + Math.cos(c.angle + Math.PI / 2) * (c.wid * 0.5 + 16);
-    const py = c.y + Math.sin(c.angle + Math.PI / 2) * (c.wid * 0.5 + 16);
-    player.car = null; player.state = 'foot';
-    player.x = clamp(px, 16, WORLD - 16); player.y = clamp(py, 16, WORLD - 16);
-    player.vx = 0; player.vy = 0;
-    c.driver = null;
-    Snd.click();
-    return;
-  }
-  let best = null, bd = 60 * 60;
+  let best = null, bd = 95 * 95;
   for (const c of cars) {
-    if (c.wrecked || Math.hypot(c.vx, c.vy) > 80) continue;
+    if (c.wrecked || Math.hypot(c.vx, c.vy) > 160) continue;
     const d2 = dist2(c.x, c.y, player.x, player.y);
     if (d2 < bd) { bd = d2; best = c; }
   }
-  if (best) {
-    if (best.type === 'police') { addCrime(1); toast('Угон полицейской машины!'); }
-    else if (best.ai === 'traffic') { addCrime(1); toast('Угон автомобиля!'); }
-    for (const rb of roadblocks) rb.cars = rb.cars.filter(c => c !== best);
-    best.ai = null; best.cop = null;
-    best.driver = player;
-    player.car = best; player.state = 'driving';
-    Snd.click();
+  if (best) startEnter(best);
+}
+function startEnter(c) {
+  const look = carDriverLook(c);
+  // водитель за рулём — подходим с его стороны (слева); пустая машина — с ближней свободной стороны
+  let side;
+  if (look) side = pickDoorSide(c, -1);
+  else {
+    const l = doorPoint(c, -1, 12), r = doorPoint(c, 1, 12);
+    side = pickDoorSide(c, dist2(l.x, l.y, player.x, player.y) <= dist2(r.x, r.y, player.x, player.y) ? -1 : 1);
   }
+  const wasTraffic = c.ai === 'traffic', wasCop = c.ai === 'cop';
+  if (wasTraffic || (wasCop && look)) { c.ai = null; c.stopping = true; }       // водитель притормаживает
+  player.anim = { type: 'enter', car: c, side, phase: 'walk', t: 0, look, wasTraffic, wasCop: wasCop && !!look, victimCop: !!(look && look.cop) };
+  player.trigHeld = false;
+}
+function cancelEnter() {
+  const A = player.anim; if (!A) return;
+  const c = A.car;
+  if (A.wasTraffic && !c.wrecked && c.occupant && !c.driver) { c.ai = 'traffic'; c.stopping = false; }
+  if (A.wasCop && !c.wrecked && c.cop && !c.cop.deployed && !c.driver) { c.ai = 'cop'; c.stopping = false; }
+  c.doorHold = false;
+  player.anim = null;
+}
+function finishEnter() {
+  const A = player.anim, c = A.car;
+  if (c.type === 'police') { addCrime(1); toast('Угон полицейской машины!'); }
+  else if (A.look) { addCrime(1); toast('Угон автомобиля!'); }
+  for (const rb of roadblocks) rb.cars = rb.cars.filter(q => q !== c);
+  c.ai = null; c.cop = null; c.occupant = null; c.stopping = false;
+  c.driver = player; c.doorHold = false;
+  player.car = c; player.state = 'driving'; player.anim = null;
+  player.x = c.x; player.y = c.y;
+  Snd.tone(150, 0.08, 'square', 0.12, 90);   // хлопок двери
+}
+// вытащенный водитель вываливается на асфальт
+function ejectVictim(A) {
+  const c = A.car, out = doorPoint(c, A.side, 30);
+  const p = A.victimCop ? makeOfficer(out.x, out.y) : makePed(clamp(out.x, 20, WORLD - 20), clamp(out.y, 20, WORLD - 20));
+  if (!A.victimCop) { Object.assign(p, A.look); peds.push(p); }
+  if (A.victimCop && c.cop) c.cop.deployed = true;
+  const oa = c.angle + A.side * Math.PI / 2;
+  knockPed(p, Math.cos(oa) * 170 - Math.cos(c.angle) * 40, Math.sin(oa) * 170 - Math.sin(c.angle) * 40, false, true, true);
+  p.hijacked = true; p.getUpAt = rand(1.4, 2.2);
+  pedSay(p, A.victimCop ? 'Ах ты...!' : choice(['Моя машина!', 'Эй!!!', 'Помогите, угон!', 'Отпусти!']));
+  c.occupant = null;
+  Snd.punch(); cam.shake = Math.min(8, cam.shake + 2);
+}
+function startExit() {
+  const c = player.car, spd = Math.hypot(c.vx, c.vy);
+  if (spd > 120) {
+    // на скорости — выпрыгиваем на ходу, как раньше
+    const sd = pickDoorSide(c, -1), d = doorPoint(c, sd, 16);
+    player.car = null; player.state = 'foot'; c.driver = null;
+    player.x = clamp(d.x, 16, WORLD - 16); player.y = clamp(d.y, 16, WORLD - 16);
+    player.vx = c.vx * 0.3; player.vy = c.vy * 0.3;
+    Snd.click(); return;
+  }
+  const side = pickDoorSide(c, -1);
+  c.driver = null; c.stopping = true; c.doorHold = true; c.doorSide = side;
+  player.car = null; player.state = 'foot'; player.vx = 0; player.vy = 0;
+  const sp = seatPoint(c, side); player.x = sp.x; player.y = sp.y;
+  player.anim = { type: 'exit', car: c, side, phase: 'open', t: 0 };
+  Snd.click();
+}
+function updateCarAnim(dt) {
+  const A = player.anim, c = A.car;
+  A.t += dt;
+  player.animSpeed = 0; player.punchT -= dt;
+  const faceIn = c.angle - A.side * Math.PI / 2;   // лицом к машине
+  if (A.type === 'enter') {
+    if (c.wrecked || cars.indexOf(c) < 0 || (A.phase === 'walk' && (A.t > 3.5 || Math.hypot(c.vx, c.vy) > 200 || (c.driver && c.driver !== player)))) { cancelEnter(); return; }
+    if (A.phase !== 'walk') { c.vx *= Math.exp(-10 * dt); c.vy *= Math.exp(-10 * dt); }
+    if (A.phase === 'walk') {
+      const inp = moveInput();
+      if (A.t > 0.25 && Math.hypot(inp.x, inp.y) > 0.5) {
+        // игрок пошёл в другую сторону — передумал
+        const dp = doorPoint(c, A.side, 12);
+        if (inp.x * (dp.x - player.x) + inp.y * (dp.y - player.y) < 0) { cancelEnter(); return; }
+      }
+      const dp = doorPoint(c, A.side, 12), dx = dp.x - player.x, dy = dp.y - player.y, d = Math.hypot(dx, dy);
+      if (d < 5) { A.phase = 'open'; A.t = 0; c.doorHold = true; c.doorSide = A.side; Snd.tone(420, 0.05, 'square', 0.06, 300); return; }
+      const sp = Math.min(205, d / dt);
+      player.vx = dx / d * sp; player.vy = dy / d * sp;
+      player.x += player.vx * dt; player.y += player.vy * dt;
+      collideBuildings(player, player.r);
+      player.angle = lerpAngle(player.angle, Math.atan2(dy, dx), dt * 12); player.moveAng = Math.atan2(dy, dx);
+      player.animSpeed = clamp(sp / 70, 0, 1.8); player.walkPhase += dt * sp * 0.115;
+      return;
+    }
+    const dp = doorPoint(c, A.side, 12);
+    if (A.phase === 'open') {
+      player.x = dp.x; player.y = dp.y; player.angle = lerpAngle(player.angle, faceIn, dt * 14);
+      c.door = Math.min(1, A.t / 0.22);
+      if (A.t >= 0.24) { A.t = 0; A.phase = A.look ? 'pull' : 'in'; if (A.look) { c.occupant = null; A.victim = Object.assign({ x: 0, y: 0, angle: 0, animSpeed: 0, walkPhase: 0, moveAng: 0, state: 'flee', gunT: 0, punchT: 0, r: 11 }, A.look); A.victim.cop = A.victimCop; } }
+      return;
+    }
+    if (A.phase === 'pull') {
+      const k = clamp(A.t / 0.8, 0, 1);
+      // игрок отступает назад вдоль машины, выдёргивая водителя
+      const back = carLocal(c, -c.len * 0.15 - 16 * easeIO(k), A.side * (c.wid / 2 + 12 + 4 * Math.sin(k * Math.PI)));
+      player.x = back.x; player.y = back.y;
+      player.angle = faceIn + A.side * 0.5 * k;
+      if (Math.floor(A.t * 7) !== Math.floor((A.t - dt) * 7)) player.punchT = 0.18;
+      const s0 = seatPoint(c, A.side), s1 = carLocal(c, -c.len * 0.02, A.side * (c.wid / 2 + 30));
+      const e = easeIO(k), V = A.victim;
+      V.x = lerp(s0.x, s1.x, e) + Math.sin(k * 25) * 1.2; V.y = lerp(s0.y, s1.y, e) + Math.cos(k * 23) * 1.2;
+      V.angle = faceIn + Math.PI + Math.sin(time * 20) * 0.3; V.walkPhase += dt * 20; V.animSpeed = 0.8 * Math.sin(k * Math.PI);
+      if (A.t > 0.08 && !A.yelled) { A.yelled = true; pedSay(V, choice(['А-а-а!', 'Что?!', 'Не надо!', 'Эй!'])); Snd.scream(); }
+      if (k >= 1) { ejectVictim(A); A.victim = null; A.phase = 'in'; A.t = 0; }
+      return;
+    }
+    if (A.phase === 'in') {
+      const k = clamp(A.t / 0.42, 0, 1), sp = seatPoint(c, A.side);
+      player.x = lerp(dp.x, sp.x, easeIO(k)); player.y = lerp(dp.y, sp.y, easeIO(k));
+      player.angle = lerpAngle(faceIn, c.angle, k);
+      player.animSpeed = 0.5 * Math.sin(k * Math.PI); player.walkPhase += dt * 12;
+      if (k >= 1) finishEnter();
+      return;
+    }
+  } else {
+    // высадка
+    if (cars.indexOf(c) < 0) { player.anim = null; return; }
+    c.vx *= Math.exp(-6 * dt); c.vy *= Math.exp(-6 * dt);
+    const sp = seatPoint(c, A.side), dp = doorPoint(c, A.side, 14);
+    if (A.phase === 'open') {
+      player.x = sp.x; player.y = sp.y; player.angle = c.angle;
+      c.door = Math.min(1, A.t / 0.2);
+      if (A.t >= 0.22) { A.phase = 'out'; A.t = 0; }
+      return;
+    }
+    const k = clamp(A.t / 0.38, 0, 1);
+    player.x = lerp(sp.x, dp.x, easeIO(k)); player.y = lerp(sp.y, dp.y, easeIO(k));
+    player.angle = lerpAngle(c.angle, c.angle + A.side * Math.PI / 2, k);
+    player.moveAng = player.angle; player.animSpeed = 0.6 * Math.sin(k * Math.PI); player.walkPhase += dt * 12;
+    if (k >= 1) { c.doorHold = false; c.stopping = false; player.anim = null; Snd.tone(150, 0.08, 'square', 0.12, 90); }
+  }
+}
+// игрок во время посадки: в машину «ныряет» под крышу (уменьшаясь и исчезая)
+function carAnimFade() {
+  const A = player.anim; if (!A) return 1;
+  if (A.type === 'enter' && A.phase === 'in') return 1 - clamp(A.t / 0.42, 0, 1);
+  if (A.type === 'exit') return A.phase === 'open' ? 0 : clamp(A.t / 0.38, 0, 1);
+  return 1;
 }
 function updateBullets(dt) {
   for (let i = bullets.length - 1; i >= 0; i--) {
@@ -2202,7 +2796,7 @@ function updateBullets(dt) {
     if (!dead) for (const p of props) {
       if (!p.alive) continue;
       if (dist2(b.x, b.y, p.x, p.y) < (p.r + 4) * (p.r + 4)) {
-        if (p.type !== 'tree') destroyProp(p, byCop ? { driver: null } : null);
+        if (!HARD_PROPS[p.type]) destroyProp(p, byCop ? { driver: null } : null);
         dead = true; break;
       }
     }
@@ -2226,6 +2820,11 @@ function updatePlayer(dt) {
     const vf = c.vx * Math.cos(c.angle) + c.vy * Math.sin(c.angle);
     Snd.engineLevel = clamp(Math.abs(vf) / CAR_TYPES[c.type].max, 0, 1) * (inp.y < -0.2 ? 1 : 0.45);
     if (player.car) updateWeapon(dt, true);   // стрельба из окна (drive-by)
+    return;
+  }
+  if (player.anim) {
+    updateCarAnim(dt);
+    if (time - player.lastDmg > 6 && player.health < 100) player.health = Math.min(100, player.health + 5 * dt);
     return;
   }
   const inp = moveInput();
@@ -2277,7 +2876,7 @@ function updatePed(p, dt) {
     p.animSpeed = 0;
     collideBuildings(p, p.r);
     p.fallT += dt; p.bloodT += dt;
-    if (!p.dead) { p.downT += dt; if (p.downT > p.getUpAt) { p.state = p.cop ? 'cop' : 'walk'; p.target = randomSidewalkPoint(p.x, p.y, 80, 400); } }
+    if (!p.dead) { p.downT += dt; if (p.downT > p.getUpAt) { p.state = p.cop ? 'cop' : 'walk'; p.target = randomSidewalkPoint(p.x, p.y, 80, 400); if (p.hijacked && !p.cop) { p.hijacked = false; pedFlee(p, player.x, player.y); pedSay(p, choice(['Полиция! Угон!', 'Верни машину!', 'Бандит!'])); } } }
     return;
   }
   let tx, ty, sp;
@@ -2325,11 +2924,13 @@ function updatePeds(dt) {
 }
 function updateCars(dt) {
   for (const c of cars) {
+    if (!c.doorHold && c.door > 0) { const was = c.door; c.door = Math.max(0, c.door - dt * 5); if (was > 0.3 && c.door <= 0.3) Snd.tone(150, 0.06, 'square', 0.08, 90); }
     if (c.driver === player) continue;
     if (c.ai === 'cop') updateCop(c, dt);
     else if (c.ai === 'traffic') updateTraffic(c, dt);
     else if (Math.hypot(c.vx, c.vy) > 2) {
-      c.vx *= Math.exp(-3 * dt); c.vy *= Math.exp(-3 * dt);
+      const fr = c.stopping ? 7 : 3;
+      c.vx *= Math.exp(-fr * dt); c.vy *= Math.exp(-fr * dt);
       c.x += c.vx * dt; c.y += c.vy * dt;
       c.speed = Math.hypot(c.vx, c.vy);
       collideCarBuildings(c);
@@ -2368,8 +2969,9 @@ function updateCamera(dt) {
 
 // ================= ОТРИСОВКА =================
 function drawProps() {
+  const vx = cam.x + viewW / 2, vy = cam.y + viewH / 2, R = Math.max(viewW, viewH) / Math.min(1, cam.zoom) * 0.75 + 40;
   for (const p of props) {
-    if (!p.alive) continue;
+    if (!p.alive || Math.abs(p.x - vx) > R || Math.abs(p.y - vy) > R) continue;
     ctx.save(); ctx.translate(p.x, p.y);
     if (p.type === 'tree') {
       ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(3, 5, 16, 12, 0, 0, TAU); ctx.fill();
@@ -2395,6 +2997,38 @@ function drawProps() {
       ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(2, 4, 14, 7, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = '#8d6e63'; rr(ctx, -12, -5, 24, 10, 3); ctx.fill();
       ctx.fillStyle = '#6d4c2f'; ctx.fillRect(-12, -5, 24, 3);
+    } else if (p.type === 'pump') {
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-4, -5, 12, 12);
+      ctx.fillStyle = '#e53935'; rr(ctx, -6, -7, 12, 14, 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(-4, -5, 8, 4);
+      ctx.fillStyle = '#212121'; ctx.fillRect(4, -2, 4, 2);
+    } else if (p.type === 'fountain') {
+      ctx.fillStyle = '#9e9e9e'; ctx.beginPath(); ctx.arc(0, 0, 24, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#4fa3d9'; ctx.beginPath(); ctx.arc(0, 0, 20, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.5;
+      for (let k = 0; k < 3; k++) { const rr0 = ((time * 12 + k * 7) % 20); ctx.globalAlpha = 1 - rr0 / 20; ctx.beginPath(); ctx.arc(0, 0, rr0, 0, TAU); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#bdbdbd'; ctx.beginPath(); ctx.arc(0, 0, 6, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(220,240,255,0.9)'; for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + time; ctx.beginPath(); ctx.arc(Math.cos(a) * 9, Math.sin(a) * 9, 1.6, 0, TAU); ctx.fill(); }
+    } else if (p.type === 'statue') {
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-10, -8, 26, 26);
+      ctx.fillStyle = '#8d8d8d'; ctx.fillRect(-14, -14, 28, 28);
+      ctx.fillStyle = '#a5a5a5'; ctx.fillRect(-11, -11, 22, 22);
+      ctx.fillStyle = '#5d8a7a'; ctx.beginPath(); ctx.ellipse(0, 0, 4.5, 7.5, 0, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(1, 0, 3.6, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#5d8a7a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(9, -10); ctx.stroke();
+    } else if (p.type === 'dumpster') {
+      ctx.rotate(p.rot);
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-10, -6, 24, 16);
+      ctx.fillStyle = '#2e7d32'; rr(ctx, -12, -8, 24, 16, 2); ctx.fill();
+      ctx.fillStyle = '#1b5e20'; ctx.fillRect(-12, -8, 12, 16); ctx.fillStyle = '#388e3c'; ctx.fillRect(0, -8, 12, 16);
+    } else if (p.type === 'bush') {
+      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(2, 4, 10, 7, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#4c8a3a'; ctx.beginPath(); ctx.arc(0, 0, 9, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#62a64d'; ctx.beginPath(); ctx.arc(-3, -2, 5, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(3, 1, 4, 0, TAU); ctx.fill();
+    } else if (p.type === 'tlight') {
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.arc(2, 2, 4, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#37474f'; ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, TAU); ctx.fill();
     } else if (p.type === 'cone') {
       ctx.fillStyle = '#e67e22'; ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(6, 6); ctx.lineTo(-6, 6); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#ffffff'; ctx.fillRect(-3.5, -1, 7, 2.5);
@@ -2463,28 +3097,23 @@ function drawStation(b) {
   ctx.globalAlpha = 1;
 }
 function drawBuildings() {
-  for (const b of buildings) {
+  const vx = cam.x + viewW / 2, vy = cam.y + viewH / 2, R = Math.max(viewW, viewH) / Math.min(1, cam.zoom) * 0.75 + 60;
+  const vis = buildings.filter(b => Math.abs(b.x + b.w / 2 - vx) < R + b.w / 2 && Math.abs(b.y + b.h / 2 - vy) < R + b.h / 2);
+  // тени от высоты (солнце слева сверху)
+  ctx.fillStyle = 'rgba(0,0,0,0.24)';
+  for (const b of vis) {
+    if (b.hospital || b.station || b.shop) continue;
+    const sh = 4 + b.hgt * 5;
+    ctx.beginPath(); ctx.moveTo(b.x + b.w, b.y); ctx.lineTo(b.x + b.w + sh, b.y + sh); ctx.lineTo(b.x + b.w + sh, b.y + b.h + sh);
+    ctx.lineTo(b.x + sh, b.y + b.h + sh); ctx.lineTo(b.x, b.y + b.h); ctx.lineTo(b.x + b.w, b.y + b.h); ctx.closePath(); ctx.fill();
+  }
+  for (const b of vis) {
     if (b.hospital) { drawHospital(b); continue; }
     if (b.station) { drawStation(b); continue; }
     if (b.shop) { drawShopBuilding(b); continue; }
-    const near = player && Math.abs(player.x - (b.x + b.w/2)) < b.w/2 + 40 && Math.abs(player.y - (b.y + b.h/2)) < b.h/2 + 40;
+    const near = player && Math.abs(player.x - (b.x + b.w/2)) < b.w/2 + 30 && Math.abs(player.y - (b.y + b.h/2)) < b.h/2 + 30;
     ctx.globalAlpha = near ? 0.3 : 1;
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
-    ctx.fillRect(b.x + 7, b.y + 9, b.w, b.h);
-    ctx.fillStyle = b.color;
-    ctx.fillRect(b.x, b.y, b.w, b.h);
-    ctx.fillStyle = 'rgba(0,0,0,0.18)';
-    ctx.fillRect(b.x, b.y + b.h - 8, b.w, 8);
-    ctx.fillRect(b.x + b.w - 8, b.y, 8, b.h);
-    ctx.fillStyle = 'rgba(255,255,255,0.10)';
-    ctx.fillRect(b.x, b.y, b.w, 6);
-    ctx.fillRect(b.x, b.y, 6, b.h);
-    for (const d of b.details) {
-      ctx.fillStyle = d.t === 0 ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.22)';
-      ctx.fillRect(d.x, d.y, d.w, d.h);
-      ctx.strokeStyle = 'rgba(0,0,0,0.2)'; ctx.lineWidth = 1.5;
-      ctx.strokeRect(d.x, d.y, d.w, d.h);
-    }
+    drawRoof(b);
     ctx.globalAlpha = 1;
   }
 }
@@ -2522,6 +3151,28 @@ function drawCar(c) {
       ctx.fillStyle = ph === 0 ? 'rgba(255,45,45,0.22)' : 'rgba(45,125,255,0.22)';
       ctx.beginPath(); ctx.arc(0, ph === 0 ? -6 : 6, 28, 0, TAU); ctx.fill();
     }
+  }
+  // водитель виден через лобовое стекло
+  const look = !c.wrecked && !(player.anim && player.anim.car === c && player.anim.phase !== 'walk') ? carDriverLook(c) : null;
+  if (look) {
+    const sx = c.len * 0.06, sy = -c.wid * 0.17;
+    ctx.fillStyle = look.shirt; ctx.beginPath(); ctx.ellipse(sx - 1.5, sy, 3.2, 5, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = look.skin; ctx.beginPath(); ctx.arc(sx + 0.5, sy, 3.3, 0, TAU); ctx.fill();
+    ctx.fillStyle = look.hair; ctx.beginPath(); ctx.arc(sx - 0.3, sy, look.cap ? 3.4 : 3, 0, TAU); ctx.fill();
+    if (look.cap) { ctx.beginPath(); ctx.ellipse(sx + 2.8, sy, 1.6, 2.6, 0, 0, TAU); ctx.fill(); }
+    // руки на руле
+    ctx.fillStyle = look.skin; ctx.beginPath(); ctx.arc(sx + 5, sy - 2.6, 1.3, 0, TAU); ctx.arc(sx + 5, sy + 2.6, 1.3, 0, TAU); ctx.fill();
+  }
+  // открытая дверь
+  if (c.door > 0.01) {
+    const sd = c.doorSide || -1, hx = c.len * 0.2, hy = sd * (c.wid / 2 - 1), L = c.len * 0.33, a = c.door * 1.05;
+    ctx.fillStyle = 'rgba(15,15,20,0.85)'; ctx.fillRect(hx - L, sd < 0 ? -c.wid / 2 : c.wid / 2 - 3, L, 3);
+    const ex = hx - Math.cos(a) * L, ey = hy + sd * Math.sin(a) * L;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(hx + 2, hy + 3); ctx.lineTo(ex + 2, ey + 3); ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.strokeStyle = body; ctx.lineWidth = 4.2; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.strokeStyle = 'rgba(140,200,235,0.8)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(lerp(hx, ex, 0.15), lerp(hy, ey, 0.15)); ctx.lineTo(lerp(hx, ex, 0.6), lerp(hy, ey, 0.6)); ctx.stroke();
   }
   if (c.type === 'taxi' && !c.wrecked) {
     ctx.fillStyle = '#111111'; ctx.fillRect(-c.len*0.24, -2, c.len*0.42, 4);
@@ -2736,7 +3387,15 @@ function drawPed(p) {
   }
 }
 function drawPlayer() {
-  drawPersonBody(player);
+  const A = player.anim;
+  if (A && A.victim) drawPed(Object.assign({}, A.victim, { state: 'flee', bubbleT: A.victim.bubble ? 1 : 0 }));
+  const f = carAnimFade();
+  if (f <= 0.02) return;
+  if (f < 1) {
+    ctx.save(); ctx.globalAlpha = f;
+    ctx.translate(player.x, player.y); const sc = 0.7 + 0.3 * f; ctx.scale(sc, sc); ctx.translate(-player.x, -player.y);
+    drawPersonBody(player); ctx.restore();
+  } else drawPersonBody(player);
 }
 function drawPickups() {
   for (const m of pickups) {
@@ -2813,6 +3472,7 @@ function render() {
   ctx.translate(-(cam.x + viewW / 2), -(cam.y + viewH / 2));
   ctx.drawImage(groundCanvas, 0, 0);
   ctx.drawImage(skidCanvas, 0, 0);
+  drawTrafficLights(0);
   drawProps();
   drawPickups();
   drawCrates();
@@ -2826,7 +3486,9 @@ function render() {
   drawFlamesAndFires();
   drawProjectiles();
   drawParticles();
+  drawTrafficLights(1);
   drawBuildings();
+  drawOverlays();
   drawFloaters();
   if (gameState === 'playing' && player.state === 'foot' && nearShop()) {
     ctx.font = 'bold 13px Arial'; ctx.textAlign = 'center';
@@ -2835,7 +3497,7 @@ function render() {
     ctx.fillText(wanted > 0 ? 'Закрыто — ты в розыске!' : 'E — оружейный магазин', player.x, player.y - 38);
   } else if (gameState === 'playing' && player.state === 'foot') {
     let nearCar = false;
-    for (const c of cars) if (!c.wrecked && dist2(c.x, c.y, player.x, player.y) < 60 * 60) { nearCar = true; break; }
+    if (!player.anim) for (const c of cars) if (!c.wrecked && Math.hypot(c.vx, c.vy) < 160 && dist2(c.x, c.y, player.x, player.y) < 80 * 80) { nearCar = true; break; }
     if (nearCar) {
       ctx.font = 'bold 13px Arial'; ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(0,0,0,0.6)'; rr(ctx, player.x - 62, player.y - 52, 124, 20, 6); ctx.fill();
@@ -2860,13 +3522,7 @@ function drawMinimap() {
   const mx = viewW - MM - 14, my = 14;
   const s = MM / WORLD;
   ctx.fillStyle = 'rgba(10,14,20,0.75)'; rr(ctx, mx - 4, my - 4, MM + 8, MM + 8, 8); ctx.fill();
-  ctx.fillStyle = 'rgba(120,130,140,0.5)';
-  for (let i = 0; i < CELLS; i++) for (let j = 0; j < CELLS; j++) ctx.fillRect(mx + (i * PITCH + ROAD/2) * s, my + (j * PITCH + ROAD/2) * s, BLOCK * s, BLOCK * s);
-  ctx.strokeStyle = 'rgba(200,210,220,0.35)'; ctx.lineWidth = 1;
-  for (let i = 0; i <= CELLS; i++) {
-    ctx.beginPath(); ctx.moveTo(mx + i * PITCH * s, my); ctx.lineTo(mx + i * PITCH * s, my + MM); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(mx, my + i * PITCH * s); ctx.lineTo(mx + MM, my + i * PITCH * s); ctx.stroke();
-  }
+  if (minimapCanvas) { ctx.globalAlpha = 0.85; ctx.drawImage(minimapCanvas, mx, my, MM, MM); ctx.globalAlpha = 1; }
   if (hospital) {
     const hx = mx + hospital.doorX * s, hy = my + (hospital.y + hospital.h / 2) * s;
     ctx.fillStyle = '#ffffff'; ctx.fillRect(hx - 5, hy - 5, 10, 10);
@@ -2982,6 +3638,7 @@ const SCENE_THEME = {
 };
 function startDeath(kind) {
   kind = kind || 'wasted';
+  if (player.anim) { if (player.anim.car) player.anim.car.doorHold = false; player.anim = null; }
   gameState = 'dying';
   if (kind === 'wasted') stats.deaths++; else stats.arrests++;
   if (player.state === 'driving' && player.car) {
@@ -3095,7 +3752,7 @@ function doRespawn(kind) {
   Object.assign(player, {
     state: 'foot', dead: false, handsUp: false, car: null, health: 100, lastDmg: -99, vx: 0, vy: 0,
     x: h.doorX, y: h.doorY - 14 * dir, angle: ang, moveAng: ang,
-    walkPhase: 0, animSpeed: 0, gunT: 0, punchT: 0, fallT: 0, swingT: 0, throwT: 0, spin: 0, recoil: 0, driveT: 0, trigHeld: false,
+    walkPhase: 0, animSpeed: 0, gunT: 0, punchT: 0, fallT: 0, anim: null, swingT: 0, throwT: 0, spin: 0, recoil: 0, driveT: 0, trigHeld: false,
   });
   respawn = { kind, place: h, dir, baseAng: ang, t: 0, fee, chimed: false, opened: false, closed: false };
   gameState = 'respawn';
