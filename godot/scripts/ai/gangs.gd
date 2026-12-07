@@ -203,7 +203,7 @@ func update_gangster(p, dt):
 	if mv_a != null:
 		Police.officer_move(p, mv_a, sp, dt)
 	else:
-		p.animSpeed = lerp(p.animSpeed, 0, 1 - exp(-dt * 10))
+		p.animSpeed = lerpf(p.animSpeed, 0, 1 - exp(-dt * 10))
 	if face != null or mv_a != null:
 		p.angle = U.lerp_angle(p.angle, face if face != null else mv_a, dt * 10)
 

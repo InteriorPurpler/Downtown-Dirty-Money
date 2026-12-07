@@ -53,8 +53,8 @@ func draw_door_leaf(c, sd, ang, body):
 	G.ctx.stroke_style = "rgba(140,200,235,0.8)"
 	G.ctx.line_width = 1.2
 	G.ctx.begin_path()
-	G.ctx.move_to(lerp(hx, ex, 0.15), lerp(hy, ey, 0.15))
-	G.ctx.line_to(lerp(hx, ex, 0.6), lerp(hy, ey, 0.6))
+	G.ctx.move_to(lerpf(hx, ex, 0.15), lerpf(hy, ey, 0.15))
+	G.ctx.line_to(lerpf(hx, ex, 0.6), lerpf(hy, ey, 0.6))
 	G.ctx.stroke()
 
 # вмятины, капот, пустые проёмы дверей, дыры от пуль — рисуется поверх кузова, под стёклами
@@ -92,7 +92,7 @@ func draw_car_damage(c, body, P):
 	var front_x = min(P[1][0], P[2][0], P[3][0]) - 0.5
 	var popped = not U.g(d, "hoodOff") and d.hood > 0.6
 	var pk = clamp((d.hood - 0.6) / 0.6, 0, 1)
-	var hl = 0 if U.g(d, "hoodOff") else (front_x - hinge_x) * lerp(0.8, 0.55, pk) if popped else 0
+	var hl = 0 if U.g(d, "hoodOff") else (front_x - hinge_x) * lerpf(0.8, 0.55, pk) if popped else 0
 	if U.g(d, "hoodOff") or popped:
 		# моторный отсек: целиком (капота нет) или в щели перед вздыбленным капотом
 		var bx = hinge_x + max(0, hl - 1.5)

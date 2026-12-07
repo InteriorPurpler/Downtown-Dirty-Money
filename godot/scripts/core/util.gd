@@ -224,3 +224,12 @@ static func locale(v) -> String:
 ## setTimeout
 static func later(ms, fn: Callable) -> void:
 	(Engine.get_main_loop() as SceneTree).create_timer(float(ms) / 1000.0, false).timeout.connect(fn)
+
+## Number(x) / +x: null → 0, строка → число, «не число» → 0 (NaN в JS ложен, поэтому || 0 даёт 0)
+static func num(v) -> float:
+	if v == null: return 0.0
+	if v is bool: return 1.0 if v else 0.0
+	if v is int or v is float: return float(v)
+	var s := str(v).strip_edges()
+	if s == "": return 0.0
+	return s.to_float() if s.is_valid_float() else 0.0

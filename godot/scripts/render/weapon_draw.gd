@@ -104,9 +104,9 @@ func player_pose(p, arm_sw):
 			var a = 0.25
 			if p.swingT > 0:
 				var k = sin((1 - p.swingT / float(p.swingDur)) * PI)
-				hx = lerp(6, 16, k)
-				hy = lerp(8, 2, k)
-				a = lerp(0.25, 0, k)
+				hx = lerpf(6, 16, k)
+				hy = lerpf(8, 2, k)
+				a = lerpf(0.25, 0, k)
 			return { "arms": [[-1, arm_sw, -10], [1, hx, hy]], "after": func():
 				draw_melee_weapon(w, hx, hy, a)
 				hand_dot(p, hx, hy)
@@ -114,7 +114,7 @@ func player_pose(p, arm_sw):
 		var a = 0.8
 		if p.swingT > 0:
 			var k = 1 - p.swingT / float(p.swingDur)
-			a = lerp(0.8, -1.5, k / 0.25) if k < 0.25 else lerp(-1.5, 1.35, U.ease_io((k - 0.25) / 0.75))
+			a = lerpf(0.8, -1.5, k / 0.25) if k < 0.25 else lerpf(-1.5, 1.35, U.ease_io((k - 0.25) / 0.75))
 		var hx = 3 + cos(a) * 8
 		var hy = sin(a) * 8
 		var hx2 = hx - cos(a) * 3
@@ -136,8 +136,8 @@ func player_pose(p, arm_sw):
 		var hy = 10
 		if p.throwT > 0:
 			var k = 1 - p.throwT / 0.3
-			hx = lerp(3, -8, k / 0.35) if k < 0.35 else lerp(-8, 15, (k - 0.35) / 0.65)
-			hy = lerp(10, 4, k)
+			hx = lerpf(3, -8, k / 0.35) if k < 0.35 else lerpf(-8, 15, (k - 0.35) / 0.65)
+			hy = lerpf(10, 4, k)
 		return { "arms": [[-1, arm_sw, -10], [1, hx, hy]], "after": func():
 			if has and not (p.throwT > 0.05 and p.throwT < 0.2):
 				draw_throw_item(w.id, hx + 1.5, hy)

@@ -60,7 +60,7 @@ const toSnake = s => {
 
 // ручные соответствия глобалов JS
 const MANUAL = {
-  TAU: 'TAU', rand: 'U.rand', randi: 'U.ri', clamp: 'clamp', lerp: 'lerp', choice: 'U.choice', dist2: 'U.dist2',
+  TAU: 'TAU', rand: 'U.rand', randi: 'U.ri', clamp: 'clamp', lerp: 'lerpf', choice: 'U.choice', dist2: 'U.dist2',
   angDiff: 'U.ang_diff', lerpAngle: 'U.lerp_angle', easeIO: 'U.ease_io', easeOut3: 'U.ease_out3', easeBack: 'U.ease_back',
   hexA: 'U.hex_a', 'fmt$': 'U.fmt_money', shadeColor: 'U.shade_color', rectsOverlap: 'U.rects_overlap',
   makeCar: 'Ent.make_car', makePlayer: 'Ent.make_player', makePed: 'Ent.make_ped', UMBRELLAS: 'Ent.UMBRELLAS',
@@ -245,7 +245,7 @@ class Gen {
         return E('not ' + par(this.ex(a, 'test'), P.not), P.not);
       }
       case '-': return E('-' + par(this.ex(a), P.un), P.un);
-      case '+': return E('float(' + this.ex(a).s + ')');
+      case '+': return E('U.num(' + this.ex(a).s + ')');
       case '~': if (a.type === 'UnaryExpression' && a.operator === '~') return E('int(' + this.ex(a.argument).s + ')'); return E('~int(' + this.ex(a).s + ')', P.un);
       case 'typeof': return E('U.js_typeof(' + this.ex(a).s + ')');
       case 'void': return E('null');
@@ -391,7 +391,7 @@ class Gen {
       const nm = c.name;
       if (nm === 'rr' || nm === 'starPath') return E(par(this.ex(A[0]), P.prim) + '.' + (nm === 'rr' ? 'rr' : 'star_path') + '(' + this.args(A.slice(1)).join(', ') + ')');
       if (nm === 'String') return E('str(' + this.args(A).join(', ') + ')');
-      if (nm === 'Number' || nm === 'parseFloat') return E('float(' + this.args(A).join(', ') + ')');
+      if (nm === 'Number' || nm === 'parseFloat') return E('U.num(' + this.args(A).join(', ') + ')');
       if (nm === 'parseInt') return E('int(' + this.args(A.slice(0, 1)).join(', ') + ')');
       if (nm === 'isNaN') return E('is_nan(' + this.args(A).join(', ') + ')');
       if (nm === 'Boolean') return E('not not ' + par(this.ex(A[0]), P.not), P.not);
@@ -886,6 +886,7 @@ for (const [name, M] of Object.entries(mods)) {
   fs.mkdirSync(require('path').dirname(outPath), { recursive: true });
   let text = G.lines.join('\n').replace(/\n{3,}/g, '\n\n') + '\n';
   text = text.replace(/\n(\t+) +(?=\S)/g, '\n$1');   // после многострочной лямбды: без смеси табов и пробелов
+  text = text.replace(/\bpose\.after\(\)/g, 'pose.after.call()');
   text = text.replace(/(U\.later\([^\n]*?func\(\)): return /g, '$1: ');           // колбэк таймера ничего не возвращает
   text = text.replace(/\.measure_text\(((?:[^()]|\([^()]*\))*)\)\.width/g, '.measure_text($1)');   // C2D.measure_text сразу даёт ширину
   fs.writeFileSync(outPath, text);

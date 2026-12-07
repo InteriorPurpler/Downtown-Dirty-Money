@@ -43,7 +43,7 @@ func draw_pass_card():
 	G.ctx.scale(k, k)
 	# заголовок: влетает с масштабом 2.6 → 1 и «отскоком», чуть наклонён
 	var q = clamp(lt / 0.35, 0, 1)
-	var sc = lerp(2.6, 1, U.ease_back(q))
+	var sc = lerpf(2.6, 1, U.ease_back(q))
 	G.ctx.save()
 	G.ctx.translate(0, top + 40)
 	G.ctx.rotate(-0.04)

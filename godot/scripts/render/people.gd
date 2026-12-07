@@ -20,7 +20,7 @@ func draw_arm(p, side, hx, hy):
 	G.ctx.line_width = 3.9  # рукав футболки
 	G.ctx.begin_path()
 	G.ctx.move_to(sx, sy)
-	G.ctx.line_to(lerp(sx, hx, 0.5), lerp(sy, hy, 0.5))
+	G.ctx.line_to(lerpf(sx, hx, 0.5), lerpf(sy, hy, 0.5))
 	G.ctx.stroke()
 	G.ctx.fill_style = p.skin
 	G.ctx.begin_path()
@@ -133,7 +133,7 @@ func draw_person_body(p):
 			draw_arm(p, -1, arm_sw, -10)
 			if punch:
 				var k = 1 - max(0, p.punchT) / 0.18
-				draw_arm(p, 1, lerp(3, 15, sin(k * PI)), lerp(8, 2.5, sin(k * PI)))
+				draw_arm(p, 1, lerpf(3, 15, sin(k * PI)), lerpf(8, 2.5, sin(k * PI)))
 			else:
 				draw_arm(p, 1, -arm_sw, 10)
 	# корпус: широкие плечи, узкий «в глубину»
@@ -161,7 +161,7 @@ func draw_person_body(p):
 		G.ctx.fill_style = "#444444"
 		G.ctx.fill_rect(11.5, 2.4, 3, 2.6)
 	if pose:
-		pose.after()
+		pose.after.call()
 	G.ctx.restore()
 	draw_head(p, 0.6 + lean)
 	# паника: руки вскинуты над головой и машут
@@ -182,7 +182,7 @@ func draw_downed_ped(p):
 		var left = p.getUpAt - p.downT
 		if left < 0.35:
 			k = min(k, clamp(left / 0.35, 0, 1))
-	var L = lerp(0.4, 1, k)
+	var L = lerpf(0.4, 1, k)
 	var fa = p.fallAngle
 	if p.dead:
 		var br = clamp((p.bloodT - 0.4) * 7, 0, 15)
@@ -232,7 +232,7 @@ func draw_downed_ped(p):
 		G.ctx.line_width = 3.9
 		G.ctx.begin_path()
 		G.ctx.move_to(3, sy)
-		G.ctx.line_to(lerp(3, hx, 0.5), lerp(sy, hy, 0.5))
+		G.ctx.line_to(lerpf(3, hx, 0.5), lerpf(sy, hy, 0.5))
 		G.ctx.stroke()
 		G.ctx.fill_style = p.skin
 		G.ctx.begin_path()

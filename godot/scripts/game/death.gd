@@ -106,7 +106,7 @@ func update_dying(dt):
 	d.t += dt
 	# замедление: секунда реального времени ≈ 0.1 игровой
 	if d.t > 0.1:
-		G.time_scale = lerp(G.time_scale, 0.1, 1 - exp(-dt * 3.2))
+		G.time_scale = lerpf(G.time_scale, 0.1, 1 - exp(-dt * 3.2))
 	var sdt = dt * G.time_scale
 	G.time += sdt
 	if d.kind == "wasted":
@@ -125,11 +125,11 @@ func update_dying(dt):
 	update_world(sdt)
 	# камера: плавный наезд и лёгкий наклон
 	var k = U.ease_io(clamp(d.t / 3.4, 0, 1))
-	d.cx = lerp(d.cx, G.player.x, 1 - exp(-dt * 2.6))
-	d.cy = lerp(d.cy, G.player.y, 1 - exp(-dt * 2.6))
+	d.cx = lerpf(d.cx, G.player.x, 1 - exp(-dt * 2.6))
+	d.cy = lerpf(d.cy, G.player.y, 1 - exp(-dt * 2.6))
 	if d.z0 == null:
 		d.z0 = G.cam.zoom
-	G.cam.zoom = lerp(d.z0, d.z0 * 1.75, k)
+	G.cam.zoom = lerpf(d.z0, d.z0 * 1.75, k)
 	G.cam.rot = d.rot * k
 	G.cam.x = d.cx - G.view_w / 2.0
 	G.cam.y = d.cy - G.view_h / 2.0
@@ -222,21 +222,21 @@ func update_respawn(dt):
 	if r.t > 1.2 and r.t < 3.4:
 		var sp = 34
 		G.player.y += sp * dt * r.dir
-		G.player.animSpeed = lerp(G.player.animSpeed, sp / 60.0, 1 - exp(-dt * 6))
+		G.player.animSpeed = lerpf(G.player.animSpeed, sp / 60.0, 1 - exp(-dt * 6))
 		G.player.walkPhase += dt * sp * 0.13
 		G.player.angle = r.baseAng
 		G.player.moveAng = r.baseAng
 	elif r.t >= 3.4:
-		G.player.animSpeed = lerp(G.player.animSpeed, 0, 1 - exp(-dt * 8))
+		G.player.animSpeed = lerpf(G.player.animSpeed, 0, 1 - exp(-dt * 8))
 		# осматривается по сторонам
 		var lt = r.t - 3.5
 		if lt > 0 and lt < 1.3:
 			G.player.angle = r.baseAng + sin(lt * 4.8) * 0.55 * (1 - lt / 1.3)
 	# камера: отъезд от крупного плана к обычному виду
 	var k = U.ease_io(clamp((r.t - 0.4) / 4.4, 0, 1))
-	G.cam.zoom = lerp(Cam.cam_base_zoom() * 1.35, Cam.cam_base_zoom(), k)
-	G.cam.x = lerp(G.cam.x, G.player.x - G.view_w / 2.0, 1 - exp(-dt * 3))
-	G.cam.y = lerp(G.cam.y, G.player.y + 10 * r.dir - G.view_h / 2.0, 1 - exp(-dt * 3))
+	G.cam.zoom = lerpf(Cam.cam_base_zoom() * 1.35, Cam.cam_base_zoom(), k)
+	G.cam.x = lerpf(G.cam.x, G.player.x - G.view_w / 2.0, 1 - exp(-dt * 3))
+	G.cam.y = lerpf(G.cam.y, G.player.y + 10 * r.dir - G.view_h / 2.0, 1 - exp(-dt * 3))
 	if r.t >= 5:
 		G.game_state = "playing"
 		G.respawn = null
@@ -298,7 +298,7 @@ func draw_cinematic():
 			G.ctx.fill_rect(0, 0, G.view_w, G.view_h)
 		if d.t >= G.D_RED:
 			var tt = d.t - G.D_RED
-			var sc = lerp(2.6, 1, U.ease_io(tt / 0.16)) if tt < 0.16 else 1 + (tt - 0.16) * 0.02
+			var sc = lerpf(2.6, 1, U.ease_io(tt / 0.16)) if tt < 0.16 else 1 + (tt - 0.16) * 0.02
 			var a = 1 if d.t < G.D_BLACK else clamp(1 - (d.t - G.D_BLACK - 0.35) / 0.75, 0, 1)
 			var fs = min(G.view_w * 0.17, 140)
 			G.ctx.save()

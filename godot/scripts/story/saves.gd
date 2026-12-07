@@ -25,7 +25,7 @@ func read_slot(n):
 	return d if d and U.g(d, "v") else null
 
 func last_slot():
-	return U.orv(float(Store.get_item("ddm_last_slot")), 0)
+	return U.orv(U.num(Store.get_item("ddm_last_slot")), 0)
 
 func any_saves():
 	for n in range(1, floori(SLOTS) + 1):

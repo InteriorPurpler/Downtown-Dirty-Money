@@ -221,8 +221,8 @@ func update_car_anim(dt):
 			var s1 = Phys.car_local(c, -c.len * 0.02, A.side * (c.wid / 2.0 + 30))
 			var e = U.ease_io(k)
 			var V = A.victim
-			V.x = lerp(s0.x, s1.x, e) + sin(k * 25) * 1.2
-			V.y = lerp(s0.y, s1.y, e) + cos(k * 23) * 1.2
+			V.x = lerpf(s0.x, s1.x, e) + sin(k * 25) * 1.2
+			V.y = lerpf(s0.y, s1.y, e) + cos(k * 23) * 1.2
 			V.angle = face_in + PI + sin(G.time * 20) * 0.3
 			V.walkPhase += dt * 20
 			V.animSpeed = 0.8 * sin(k * PI)
@@ -239,8 +239,8 @@ func update_car_anim(dt):
 		if A.phase == "in":
 			var k = clamp(A.t / 0.42, 0, 1)
 			var sp = seat_point(c, A.side)
-			G.player.x = lerp(dp.x, sp.x, U.ease_io(k))
-			G.player.y = lerp(dp.y, sp.y, U.ease_io(k))
+			G.player.x = lerpf(dp.x, sp.x, U.ease_io(k))
+			G.player.y = lerpf(dp.y, sp.y, U.ease_io(k))
 			G.player.angle = U.lerp_angle(face_in, c.angle, k)
 			G.player.animSpeed = 0.5 * sin(k * PI)
 			G.player.walkPhase += dt * 12
@@ -266,8 +266,8 @@ func update_car_anim(dt):
 				A.t = 0
 			return
 		var k = clamp(A.t / 0.38, 0, 1)
-		G.player.x = lerp(sp.x, dp.x, U.ease_io(k))
-		G.player.y = lerp(sp.y, dp.y, U.ease_io(k))
+		G.player.x = lerpf(sp.x, dp.x, U.ease_io(k))
+		G.player.y = lerpf(sp.y, dp.y, U.ease_io(k))
 		G.player.angle = U.lerp_angle(c.angle, c.angle + A.side * PI / 2.0, k)
 		G.player.moveAng = G.player.angle
 		G.player.animSpeed = 0.6 * sin(k * PI)

@@ -26,7 +26,7 @@ func draw_logo(g, W, H, lt):
 	for i in range(len(word)):
 		var q = clamp((lt - 0.15 - i * 0.055) / 0.35, 0, 1)
 		if q > 0:
-			var sc = lerp(2.4, 1, U.ease_out3(q))
+			var sc = lerpf(2.4, 1, U.ease_out3(q))
 			g.save()
 			g.translate(x + ws[i] / 2.0, -10)
 			g.scale(sc, sc)
@@ -34,7 +34,7 @@ func draw_logo(g, W, H, lt):
 			g.fill_style = "rgba(0,0,0,0.6)"
 			g.fill_text(word[i], -ws[i] / 2.0 + 5, 6)
 			if lt > 1.9 and shine > 0 and shine < 1:
-				var sx = lerp(-wsum * 0.7, wsum * 0.7, shine) - (x + ws[i] / 2.0)
+				var sx = lerpf(-wsum * 0.7, wsum * 0.7, shine) - (x + ws[i] / 2.0)
 				var gr = g.create_linear_gradient(sx - 70, 0, sx + 70, 0)
 				gr.addColorStop(0, "#ffffff")
 				gr.addColorStop(0.5, "#ffe082")
@@ -49,7 +49,7 @@ func draw_logo(g, W, H, lt):
 	if q2 > 0:
 		g.save()
 		g.global_alpha = q2
-		g.translate(lerp(260, 0, U.ease_out3(q2)), 64)
+		g.translate(lerpf(260, 0, U.ease_out3(q2)), 64)
 		g.transform(1, 0, -0.18, 1, 0, 0)
 		g.font_str = U.cat("58px ", PassCard.LOGO_FONT)
 		var w2 = g.measure_text("DIRTY MONEY")
