@@ -1,2 +1,2 @@
-func toast(msg) -> void:
+func toast(msg):
 	Ui.toast(str(msg))

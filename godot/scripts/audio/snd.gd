@@ -468,15 +468,15 @@ func _fill() -> void:
 		if eng_on:
 			_eng.g += (_eng.tg - _eng.g) * ke; _eng.f += (_eng.tf - _eng.f) * ke
 			_eng.ph += _eng.f / SR; _eng.ph -= floorf(_eng.ph)
-			var e := _bq(_bq_eng, _eng.z, 2.0 * _eng.ph - 1.0) * _eng.g
+			var e = _bq(_bq_eng, _eng.z, 2.0 * _eng.ph - 1.0) * _eng.g
 			l += e; r += e
 		if skid_on:
 			_skid.g += (_skid.tg - _skid.g) * ks
-			var s := _bq(_bq_skid, _skid.z, randf() * 2 - 1) * _skid.g
+			var s = _bq(_bq_skid, _skid.z, randf() * 2 - 1) * _skid.g
 			l += s; r += s
 		if rain_on:
 			_rain.g += (_rain.tg - _rain.g) * kr
-			var w := _bq(_bq_rain_l, _rain.z2, _bq(_bq_rain_h, _rain.z, randf() * 2 - 1)) * _rain.g
+			var w = _bq(_bq_rain_l, _rain.z2, _bq(_bq_rain_h, _rain.z, randf() * 2 - 1)) * _rain.g
 			l += w; r += w
 		if sir_on:
 			for V in _sirens:

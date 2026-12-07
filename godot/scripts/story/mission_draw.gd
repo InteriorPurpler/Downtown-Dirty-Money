@@ -126,7 +126,7 @@ func draw_ground_marker(x, y, r, col, icon, label = null):
 		G.ctx.font_str = "bold 11px Arial"
 		G.ctx.text_align = "center"
 		G.ctx.fill_style = "rgba(0,0,0,0.65)"
-		var w = G.ctx.measure_text(label).width + 10
+		var w = G.ctx.measure_text(label) + 10
 		G.ctx.rr(x - w / 2.0, hy - 34, w, 16, 5)
 		G.ctx.fill()
 		G.ctx.fill_style = "#ffffff"
@@ -243,7 +243,7 @@ func draw_mission_hud():
 		var C = Story.CONTACTS[Story.mission.giver]
 		var y = 62 if G.combo.mult > 1 and G.combo.timer > 0 else 14
 		G.ctx.font_str = "bold 15px Arial"
-		var ow = G.ctx.measure_text(Story.mission.obj).width
+		var ow = G.ctx.measure_text(Story.mission.obj)
 		var w = max(240, ow + 40 + (70 if Story.mission.timer > 0 and Story.mission.stage > 0 else 0))
 		var x = G.view_w / 2.0 - w / 2.0
 		G.ctx.fill_style = "rgba(0,0,0,0.55)"
@@ -442,7 +442,7 @@ func draw_dialog():
 	if U.g(C, "role"):
 		G.ctx.font_str = "12px Arial"
 		G.ctx.fill_style = "#90a4ae"
-		G.ctx.fill_text(C.role, x + 124 + G.ctx.measure_text(C.name).width * 1.3 + 10, y + 28)
+		G.ctx.fill_text(C.role, x + 124 + G.ctx.measure_text(C.name) * 1.3 + 10, y + 28)
 	var shown = U.slice(L[1], 0, floor(Story.dialog.t * 45))
 	G.ctx.font_str = "16px Arial"
 	G.ctx.fill_style = "#ffffff"
@@ -452,7 +452,7 @@ func draw_dialog():
 	var ly = y + 54
 	for wd in words:
 		var t = U.cat(line, " ", wd) if line else wd
-		if G.ctx.measure_text(t).width > max_w:
+		if G.ctx.measure_text(t) > max_w:
 			G.ctx.fill_text(line, x + 124, ly)
 			line = wd
 			ly += 21

@@ -61,8 +61,6 @@ window/size/resizable=true
 window/stretch/mode="disabled"
 window/vsync/vsync_mode=1
 
-[gui]
-
 theme/custom_font="res://assets/fonts/Roboto_400Regular.ttf"
 
 [input_devices]

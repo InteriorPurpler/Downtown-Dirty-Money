@@ -269,5 +269,5 @@ func draw_hud():
 # toast — см. ручную реализацию
 
 # ---------- вручную: замена DOM / браузерных API ----------
-func toast(msg) -> void:
+func toast(msg):
 	Ui.toast(str(msg))

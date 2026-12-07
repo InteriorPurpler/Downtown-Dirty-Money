@@ -884,7 +884,10 @@ for (const [name, M] of Object.entries(mods)) {
   if (fs.existsSync(ex)) { G.out('# ---------- вручную: замена DOM / браузерных API ----------'); G.lines.push(...fs.readFileSync(ex, 'utf8').trimEnd().split('\n')); }
   const outPath = OUT + M.path;
   fs.mkdirSync(require('path').dirname(outPath), { recursive: true });
-  fs.writeFileSync(outPath, G.lines.join('\n').replace(/\n{3,}/g, '\n\n') + '\n');
+  let text = G.lines.join('\n').replace(/\n{3,}/g, '\n\n') + '\n';
+  text = text.replace(/(U\.later\([^\n]*?func\(\)): return /g, '$1: ');           // колбэк таймера ничего не возвращает
+  text = text.replace(/\.measure_text\(((?:[^()]|\([^()]*\))*)\)\.width/g, '.measure_text($1)');   // C2D.measure_text сразу даёт ширину
+  fs.writeFileSync(outPath, text);
   console.log('wrote', M.path, G.lines.length);
 }
 fs.writeFileSync(process.env.WARNS || '/tmp/js2gd_warns.txt', warns.join('\n'));

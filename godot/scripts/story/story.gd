@@ -150,7 +150,7 @@ func complete_mission(m, extra):
 	else:
 		save_story()
 	if rep_rank() > rk or U.g(m, "story") and rk != rep_rank():
-		U.later(OutroMusic.LEN * 1000 + 600, func(): return Hud.toast(U.cat("Новый ранг: ", REP_RANKS[rep_rank()][1], "! Оплата подработок выросла")))
+		U.later(OutroMusic.LEN * 1000 + 600, func(): Hud.toast(U.cat("Новый ранг: ", REP_RANKS[rep_rank()][1], "! Оплата подработок выросла")))
 
 func fail_mission(m, reason):
 	cleanup_mission(m)

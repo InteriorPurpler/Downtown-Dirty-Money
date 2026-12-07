@@ -106,7 +106,7 @@ func update_living_world(dt):
 			W.boltT = U.rand(7, 18)
 			W.flash = 1
 			var near = randf()
-			U.later(250 + (1 - near) * 2200, func(): return Snd.thunder(near))
+			U.later(250 + (1 - near) * 2200, func(): Snd.thunder(near))
 	# брызги от капель — в мировых координатах, только в поле зрения
 	if W.rainK > 0.05:
 		var n = floor(W.rainK * 70 * dt + randf())

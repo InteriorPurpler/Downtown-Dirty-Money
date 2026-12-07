@@ -19,7 +19,7 @@ func car_shape(c) -> Array:
 		var ey: float = b[1] - a[1]
 		var el := U.hyp(ex, ey)
 		for q in OCT_DIV[e]:
-			var t := float(q) / OCT_DIV[e]
+			var t = float(q) / OCT_DIV[e]
 			var nx := -ey / el
 			var ny := ex / el
 			if q == 0:

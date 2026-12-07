@@ -179,7 +179,7 @@ func do_respawn(kind):
 		if G.player.ammo[G.player.weapon] == null:
 			G.player.weapon = "fists"
 		if lost:
-			U.later(2200, func(): return Hud.toast(U.cat("Полиция конфисковала оружие: ", lost, " ед.")))
+			U.later(2200, func(): Hud.toast(U.cat("Полиция конфисковала оружие: ", lost, " ед.")))
 	G.player.armor = 0 if kind == "busted" else G.player.armor
 	G.wanted = 0
 	G.crime_cd = 0

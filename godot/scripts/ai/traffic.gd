@@ -10,11 +10,11 @@ func lane_offset(axis: String, sign: int) -> float:
 func next_intersection_raw(c, axis: String, sign: int) -> Dictionary:
 	var P := G.PITCH
 	if axis == 'h':
-		var road_y := round(c.y / P) * P
-		var nx := round(c.x / P) * P + sign * P
+		var road_y = round(c.y / P) * P
+		var nx = round(c.x / P) * P + sign * P
 		return { "x": nx, "y": road_y + lane_offset('h', sign) }
-	var road_x := round(c.x / P) * P
-	var ny := round(c.y / P) * P + sign * P
+	var road_x = round(c.x / P) * P
+	var ny = round(c.y / P) * P + sign * P
 	return { "x": road_x + lane_offset('v', sign), "y": ny }
 
 func next_wp(c, axis: String, sign: int) -> Dictionary:

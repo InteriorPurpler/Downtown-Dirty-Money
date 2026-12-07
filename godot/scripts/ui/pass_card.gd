@@ -6,14 +6,14 @@ const LOGO_FONT = "\"Russo One\", \"Arial Black\", Arial, sans-serif"
 func spaced_text(g, text, x, y, sp):
 	var w = 0
 	for ch in text:
-		w += g.measure_text(ch).width + sp
+		w += g.measure_text(ch) + sp
 	w -= sp
 	var cx = x - w / 2.0
 	var a0 = g.text_align
 	g.text_align = "left"
 	for ch in text:
 		g.fill_text(ch, cx, y)
-		cx += g.measure_text(ch).width + sp
+		cx += g.measure_text(ch) + sp
 	g.text_align = a0
 
 func draw_pass_card():

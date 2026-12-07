@@ -18,7 +18,7 @@ func draw_logo(g, W, H, lt):
 	var wsum = 0
 	var ws = []
 	for ch in word:
-		var w = g.measure_text(ch).width + 6
+		var w = g.measure_text(ch) + 6
 		ws.append(w)
 		wsum += w
 	var x = -wsum / 2.0
@@ -52,7 +52,7 @@ func draw_logo(g, W, H, lt):
 		g.translate(lerp(260, 0, U.ease_out3(q2)), 64)
 		g.transform(1, 0, -0.18, 1, 0, 0)
 		g.font_str = U.cat("58px ", PassCard.LOGO_FONT)
-		var w2 = g.measure_text("DIRTY MONEY").width
+		var w2 = g.measure_text("DIRTY MONEY")
 		g.fill_style = "rgba(0,0,0,0.5)"
 		g.rr(-w2 / 2.0 - 26 + 6, -50 + 7, w2 + 52, 66, 6)
 		g.fill()

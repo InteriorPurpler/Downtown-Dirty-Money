@@ -313,7 +313,7 @@ func draw_ped(p):
 			World.draw_umbrella(p)
 	if p.bubble and p.bubbleT > 0:
 		G.ctx.font_str = "bold 11px Arial"
-		var w = G.ctx.measure_text(p.bubble).width + 12
+		var w = G.ctx.measure_text(p.bubble) + 12
 		var bx = p.x - w / 2.0
 		var by = p.y - 40
 		G.ctx.fill_style = "rgba(255,255,255,0.95)"

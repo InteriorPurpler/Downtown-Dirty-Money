@@ -190,13 +190,13 @@ func cop_nav(c, tx: float, ty: float) -> Dictionary:
 		if ti == ci: return { "x": ci * P, "y": ty, "turn": false }            # цель на этой же улице
 		var dir := U.sgn(ty - c.y)
 		if dir == 0: dir = 1
-		var ny := (ceil(c.y / P) if dir > 0 else floor(c.y / P)) * P
+		var ny = (ceil(c.y / P) if dir > 0 else floor(c.y / P)) * P
 		return { "x": ci * P, "y": clampf(ny, 0, G.WORLD), "turn": true }
 	if on_h:
 		if tj == cj: return { "x": tx, "y": cj * P, "turn": false }
 		var dir2 := U.sgn(tx - c.x)
 		if dir2 == 0: dir2 = 1
-		var nx := (ceil(c.x / P) if dir2 > 0 else floor(c.x / P)) * P
+		var nx = (ceil(c.x / P) if dir2 > 0 else floor(c.x / P)) * P
 		return { "x": clampf(nx, 0, G.WORLD), "y": cj * P, "turn": true }
 	# съехали с дороги — возвращаемся на ближайшую
 	if absf(c.x - ci * P) < absf(c.y - cj * P): return { "x": ci * P, "y": c.y, "turn": false }
@@ -325,7 +325,7 @@ func try_spawn_roadblock() -> bool:
 	var horiz: bool = absf(pc.vx) > absf(pc.vy)
 	var sign := U.sgn(pc.vx if horiz else pc.vy)
 	var cross: float = player.y if horiz else player.x
-	var road_c := round(cross / G.PITCH) * G.PITCH
+	var road_c = round(cross / G.PITCH) * G.PITCH
 	if absf(cross - road_c) > G.ROAD / 2 + 10 or road_c <= 0 or road_c >= G.WORLD: return false
 	var along: float = player.x if horiz else player.y
 	for k in range(1, G.CELLS):

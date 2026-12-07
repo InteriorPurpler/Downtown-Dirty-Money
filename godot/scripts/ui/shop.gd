@@ -147,7 +147,7 @@ func shop_buy(price, apply, btn):
 		if btn and is_instance_valid(btn):
 			Ui.style_button(btn, "shake")
 			var x0: float = btn.position.x
-			var tw := btn.create_tween()
+			var tw: Tween = btn.create_tween()
 			tw.tween_property(btn, "position:x", x0 - 4, 0.075)
 			tw.tween_property(btn, "position:x", x0 + 4, 0.15)
 			tw.tween_property(btn, "position:x", x0, 0.075)
