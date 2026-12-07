@@ -1,0 +1,43 @@
+name: Godot export (Windows EXE)
+
+on:
+  push:
+    paths: ["godot/**", ".github/workflows/godot-export.yml"]
+  workflow_dispatch:
+
+env:
+  GODOT: "4.7.2"
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Godot + шаблоны экспорта
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/${GODOT}-stable
+          curl -sSL -o godot.zip $base/Godot_v${GODOT}-stable_linux.x86_64.zip
+          curl -sSL -o tpl.tpz  $base/Godot_v${GODOT}-stable_export_templates.tpz
+          unzip -q godot.zip && mv Godot_v${GODOT}-stable_linux.x86_64 godot-bin
+          dir=$HOME/.local/share/godot/export_templates/${GODOT}.stable
+          mkdir -p $dir && unzip -q tpl.tpz && mv templates/* $dir/
+      - name: Импорт и проверка скриптов
+        working-directory: godot
+        run: |
+          ../godot-bin --headless --import 2>&1 | tee import.log
+          ! grep -E "SCRIPT ERROR|Parse Error" import.log
+      - name: Экспорт
+        working-directory: godot
+        run: |
+          mkdir -p export
+          ../godot-bin --headless --export-release "Windows Desktop" export/DowntownDirtyMoney.exe
+          ../godot-bin --headless --export-release "Linux" export/DowntownDirtyMoney.x86_64
+          ls -la export
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DowntownDirtyMoney-windows
+          path: godot/export/DowntownDirtyMoney.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DowntownDirtyMoney-linux
+          path: godot/export/DowntownDirtyMoney.x86_64
