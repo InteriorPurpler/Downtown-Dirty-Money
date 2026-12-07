@@ -86,11 +86,13 @@
     <span><b>G / ПКМ</b></span><span>подрыв липких бомб</span>
     <span><b>Space</b></span><span>ручник (в авто) / удар (пешком)</span>
     <span><b>E у магазина</b></span><span>оружейный магазин (красная стрелка у края экрана)</span>
+    <span><b>Буква-маркер</b></span><span>сюжетная миссия (В — Винни, Р — Рико, М — Мама Роза)</span>
+    <span><b>Y / N, J</b></span><span>ответить / сбросить звонок, попросить работу</span>
     <span><b>P</b></span><span>пауза</span>
     <span><b>M</b></span><span>звук вкл/выкл</span>
   </div>
-  <div style="color:#90a4ae;margin-top:14px;font-size:13px">Устраивай хаос, уходи от полиции и зарабатывай. Не дай себя поймать!</div>
-  <div style="color:#5f6b75;margin-top:8px;font-size:11px;letter-spacing:1px">v0.1.0-alpha</div>
+  <div style="color:#90a4ae;margin-top:14px;font-size:13px">Работай на боссов, воюй с бандами, уходи от полиции и грабь банк. Ночью и в ливень — особенно осторожно!</div>
+  <div style="color:#5f6b75;margin-top:8px;font-size:11px;letter-spacing:1px">v0.2.0-alpha</div>
 </div>
 <div id="endScreen" class="overlay hidden">
   <div id="endTitle">WASTED</div>
@@ -151,9 +153,36 @@ const Snd = {
       const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 2;
       this.skidGain = this.ctx.createGain(); this.skidGain.gain.value = 0;
       src.connect(bp); bp.connect(this.skidGain); this.skidGain.connect(this.sfxFilter); src.start();
-      this.sirenOsc = this.ctx.createOscillator(); this.sirenOsc.type = 'triangle'; this.sirenOsc.frequency.value = 700;
-      this.sirenGain = this.ctx.createGain(); this.sirenGain.gain.value = 0;
-      this.sirenOsc.connect(this.sirenGain); this.sirenGain.connect(this.sfxFilter); this.sirenOsc.start();
+      // реверберация города (синтетический импульсный отклик) — на всю шину эффектов
+      this.verb = this.ctx.createConvolver(); this.verb.buffer = this.impulse(2.0, 3);
+      this.verbGain = this.ctx.createGain(); this.verbGain.gain.value = 0.2;
+      this.sfxFilter.connect(this.verb); this.verb.connect(this.verbGain); this.verbGain.connect(this.sfx);
+      // эхо от стен домов: задержка ~0.23 с с затухающей обратной связью (выстрелы, взрывы)
+      this.echoIn = this.ctx.createGain();
+      this.echoDelay = this.ctx.createDelay(1); this.echoDelay.delayTime.value = 0.23;
+      const elp = this.ctx.createBiquadFilter(); elp.type = 'lowpass'; elp.frequency.value = 2400;
+      this.echoFb = this.ctx.createGain(); this.echoFb.gain.value = 0.34;
+      const eOut = this.ctx.createGain(); eOut.gain.value = 0.55;
+      this.echoIn.connect(this.echoDelay); this.echoDelay.connect(elp); elp.connect(this.echoFb); this.echoFb.connect(this.echoDelay); elp.connect(eOut); eOut.connect(this.sfx);
+      // шум дождя
+      const rs = this.ctx.createBufferSource(); rs.buffer = this.noiseBuffer(); rs.loop = true;
+      const rh = this.ctx.createBiquadFilter(); rh.type = 'highpass'; rh.frequency.value = 1400;
+      const rl = this.ctx.createBiquadFilter(); rl.type = 'lowpass'; rl.frequency.value = 7500;
+      this.rainGain = this.ctx.createGain(); this.rainGain.gain.value = 0;
+      rs.connect(rh); rh.connect(rl); rl.connect(this.rainGain); this.rainGain.connect(this.sfxFilter); rs.start();
+      // две сирены с панорамой и эффектом Доплера
+      this.sirens = [];
+      for (let i = 0; i < 2; i++) {
+        const o = this.ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = 700;
+        const o2 = this.ctx.createOscillator(); o2.type = 'square'; o2.frequency.value = 700;
+        const g2 = this.ctx.createGain(); g2.gain.value = 0.18;
+        const g = this.ctx.createGain(); g.gain.value = 0;
+        const p = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
+        o.connect(g); o2.connect(g2); g2.connect(g);
+        if (p) { g.connect(p); p.connect(this.sfxFilter); } else g.connect(this.sfxFilter);
+        o.start(); o2.start();
+        this.sirens.push({ o, o2, g, p });
+      }
     } catch (e) { /* без звука */ }
   },
   noiseBuffer() {
@@ -163,36 +192,100 @@ const Snd = {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this._nb = b; return b;
   },
-  tone(freq, dur, type, vol, slideTo, dry) {
+  // o: { pan — стерео (-1..1), echo — посыл в эхо от домов, delay — задержка (звук издалека) }
+  _out(g, dry, o) {
+    o = o || (dry ? null : this._defO);
+    let node = g;
+    if (o && o.pan && this.ctx.createStereoPanner) { const p = this.ctx.createStereoPanner(); p.pan.value = clamp(o.pan, -1, 1); g.connect(p); node = p; }
+    node.connect(dry ? this.master : this.sfxFilter);
+    if (o && o.echo && this.echoIn && !dry) { const sg = this.ctx.createGain(); sg.gain.value = o.echo; node.connect(sg); sg.connect(this.echoIn); }
+  },
+  tone(freq, dur, type, vol, slideTo, dry, opt) {
     if (!this.ctx || this.muted) return;
-    const t = this.ctx.currentTime;
+    const t = this.ctx.currentTime + ((opt && opt.delay) || 0);
     const o = this.ctx.createOscillator(), g = this.ctx.createGain();
     o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
     if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur);
-    g.gain.setValueAtTime(vol || 0.1, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g); g.connect(dry ? this.master : this.sfxFilter); o.start(t); o.stop(t + dur + 0.02);
+    g.gain.setValueAtTime(0.0001, this.ctx.currentTime); g.gain.setValueAtTime(vol || 0.1, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); this._out(g, dry, opt); o.start(t); o.stop(t + dur + 0.02);
   },
-  noise(dur, vol, freq, type, dry) {
+  noise(dur, vol, freq, type, dry, opt) {
     if (!this.ctx || this.muted) return;
-    const t = this.ctx.currentTime;
+    const t = this.ctx.currentTime + ((opt && opt.delay) || 0);
     const s = this.ctx.createBufferSource(); s.buffer = this.noiseBuffer();
     const f = this.ctx.createBiquadFilter(); f.type = type || 'lowpass';
     f.frequency.setValueAtTime(freq || 800, t);
     f.frequency.exponentialRampToValueAtTime(60, t + dur);
-    const g = this.ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    s.connect(f); f.connect(g); g.connect(dry ? this.master : this.sfxFilter); s.start(t); s.stop(t + dur + 0.02);
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, this.ctx.currentTime); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s.connect(f); f.connect(g); this._out(g, dry, opt); s.start(t, rand(0, 0.5)); s.stop(t + dur + 0.02);
+  },
+  // громкость и панорама источника относительно героя
+  at(x, y, range) {
+    if (!player || x === undefined) return { v: 1, pan: 0, d: 0 };
+    const d = Math.hypot(x - player.x, y - player.y);
+    return { v: Math.pow(clamp(1 - d / (range || 900), 0, 1), 1.3), pan: clamp((x - player.x) / 520, -1, 1) * 0.8, d };
+  },
+  impulse(sec, decay) {
+    const n = Math.floor(this.ctx.sampleRate * sec), b = this.ctx.createBuffer(2, n, this.ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = b.getChannelData(ch);
+      for (let i = 0; i < n; i++) {
+        const k = i / n;
+        // ранние отражения от стен домов + диффузный хвост
+        const early = (i % Math.floor(this.ctx.sampleRate * (0.031 + ch * 0.007)) < 30) ? 0.6 : 0;
+        d[i] = ((Math.random() * 2 - 1) + early * (1 - k)) * Math.pow(1 - k, decay);
+      }
+    }
+    return b;
   },
   crash(v) { this.noise(0.25, clamp(v, 0.05, 0.4), 1200); this.tone(90, 0.2, 'sine', 0.25, 40); },
-  explosion() { this.noise(0.7, 0.5, 900); this.tone(120, 0.6, 'sine', 0.4, 28); },
+  // многослойный взрыв: треск ударной волны, удар, гул, раскатистый хвост с эхом и падающие обломки.
+  // Далёкие взрывы глуше и приходят с задержкой (скорость звука).
+  explosion(x, y) {
+    const P = this.at(x, y, 2400);
+    if (P.v <= 0.01 || !this.ctx) return;
+    const v = 0.35 + P.v * 0.65, far = 1 - P.v, o = { pan: P.pan, echo: 0.45 + far * 0.4, delay: far * 0.3 };
+    if (P.v > 0.35) this.noise(0.14, 0.5 * v, 7000, 'highpass', false, o);
+    this.tone(110, 0.9, 'sine', 0.55 * v, 24, false, o);
+    this.tone(52, 1.7, 'sine', 0.42 * v, 19, false, o);
+    this.noise(1.0, 0.55 * v, 1500 - far * 1000, 'lowpass', false, o);
+    this.noise(2.6, 0.26 * v, 320, 'lowpass', false, o);
+    if (P.v > 0.25) for (let k = 0; k < 6; k++) setTimeout(() => this.noise(0.05, 0.07 * v, rand(2200, 5200), 'bandpass', false, { pan: clamp(P.pan + rand(-0.4, 0.4), -1, 1) }), 380 + k * rand(80, 200));
+  },
   shot() { this.noise(0.09, 0.22, 3000, 'highpass'); this.tone(220, 0.06, 'square', 0.08, 60); },
   punch() { this.tone(140, 0.12, 'sine', 0.3, 60); this.noise(0.08, 0.12, 600); },
   coin() { this.tone(950, 0.07, 'sine', 0.12); setTimeout(() => this.tone(1450, 0.12, 'sine', 0.12), 60); },
-  scream() { this.tone(rand(700, 950), 0.22, 'square', 0.05, 350); },
+  // крик — формантный синтез (пила + вибрато через фильтры гласной «а»), мужской или женский голос
+  scream(x, y) {
+    if (!this.ctx || this.muted) return;
+    const P = x === undefined ? { v: 0.7, pan: 0 } : this.at(x, y, 750);
+    if (P.v < 0.03) return;
+    const t = this.ctx.currentTime;
+    if (t - (this._screamT || 0) < 0.12) return;
+    this._screamT = t;
+    const fem = Math.random() < 0.5, f0 = fem ? rand(520, 760) : rand(290, 420), dur = rand(0.45, 0.95);
+    const o = this.ctx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f0 * 0.8, t); o.frequency.linearRampToValueAtTime(f0 * 1.18, t + 0.08); o.frequency.exponentialRampToValueAtTime(f0 * 0.62, t + dur);
+    const vib = this.ctx.createOscillator(), vg = this.ctx.createGain(); vib.frequency.value = rand(5, 8.5); vg.gain.value = f0 * 0.045; vib.connect(vg); vg.connect(o.frequency);
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.1 * P.v, t + 0.05); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    const mix = this.ctx.createGain();
+    for (const [F, Q, A] of [[fem ? 980 : 760, 6, 1], [fem ? 1550 : 1220, 8, 0.7], [2900, 10, 0.3]]) {
+      const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = F * rand(0.9, 1.1); bp.Q.value = Q;
+      const ga = this.ctx.createGain(); ga.gain.value = A * 3; o.connect(bp); bp.connect(ga); ga.connect(mix);
+    }
+    mix.connect(g); this._out(g, false, { pan: P.pan, echo: 0.18 });
+    o.start(t); vib.start(t); o.stop(t + dur + 0.05); vib.stop(t + dur + 0.05);
+  },
   thud() { this.tone(100, 0.15, 'sine', 0.25, 50); this.noise(0.1, 0.15, 500); },
   click() { this.tone(600, 0.06, 'square', 0.08, 900); },
   empty() { this.tone(1400, 0.03, 'square', 0.05); setTimeout(() => this.tone(900, 0.03, 'square', 0.05), 70); },
   error() { this.tone(180, 0.18, 'square', 0.08, 120); },
   gun(t) {
+    this._defO = { echo: 0.28 };
+    this.gunSw(t);
+    this._defO = null;
+  },
+  gunSw(t) {
     switch (t) {
       case 'pistol': this.shot(); break;
       case 'deagle': this.noise(0.18, 0.32, 1800, 'highpass'); this.tone(140, 0.14, 'square', 0.14, 40); break;
@@ -239,7 +332,34 @@ const Snd = {
     this.tone(600, 0.38, 'square', 0.07, 1300, true);                       // «вуп» сирены
   },
   radio() { this.noise(0.25, 0.08, 3000, 'bandpass'); this.tone(1200, 0.08, 'square', 0.05, null, true); setTimeout(() => this.tone(1500, 0.1, 'square', 0.05, null, true), 130); },
-  copShot(v) { this.noise(0.08, 0.2 * v, 2600, 'highpass'); this.tone(170, 0.06, 'square', 0.07 * v, 55); },
+  copShot(v) { this.noise(0.08, 0.2 * v, 2600, 'highpass', false, { echo: 0.3 }); this.tone(170, 0.06, 'square', 0.07 * v, 55, false, { echo: 0.2 }); },
+  npcGun(x, y, kind) {
+    const P = this.at(x, y, 950); if (P.v < 0.03) return;
+    const o = { pan: P.pan, echo: 0.35 + (1 - P.v) * 0.3 }, v = 0.2 + 0.8 * P.v;
+    if (kind === 'shotgun') this.noise(0.24, 0.32 * v, 1200, 'lowpass', false, o);
+    else if (kind === 'smg') this.noise(0.06, 0.16 * v, 3200, 'highpass', false, o);
+    else if (kind === 'rifle') this.noise(0.1, 0.22 * v, 2200, 'highpass', false, o);
+    else this.noise(0.08, 0.2 * v, 2600, 'highpass', false, o);
+    this.tone(170, 0.06, 'square', 0.07 * v, 55, false, o);
+  },
+  thunder(near) {
+    const v = 0.3 + near * 0.6;
+    if (near > 0.55) this.noise(0.3, 0.45 * v, 6500, 'highpass', false, { echo: 0.6 });
+    this.noise(3.6, 0.42 * v, 520, 'lowpass', false, { echo: 0.4 });
+    this.tone(44, 2.6, 'sine', 0.3 * v, 24);
+    setTimeout(() => this.noise(2.4, 0.28 * v, 300, 'lowpass', false, { echo: 0.5 }), 450);
+  },
+  phone() { for (let k = 0; k < 3; k++) setTimeout(() => { this.tone(1320, 0.07, 'square', 0.045, null, true); this.tone(1760, 0.07, 'square', 0.03, null, true); }, k * 90); },
+  missionStart() { [392, 523, 659].forEach((f, i) => setTimeout(() => this.tone(f, 0.5, 'triangle', 0.08, null, true), i * 90)); },
+  missionPass() {
+    [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.tone(f, 0.35, 'square', 0.05, null, true), i * 110));
+    setTimeout(() => { for (const f of [523, 659, 784, 1047]) this.tone(f, 1.2, 'triangle', 0.06, null, true); }, 470);
+  },
+  missionFail() { [392, 330, 262, 196].forEach((f, i) => setTimeout(() => this.tone(f, 0.45, 'triangle', 0.09, f * 0.97, true), i * 170)); },
+  checkpoint() { this.tone(880, 0.08, 'square', 0.06, null, true); setTimeout(() => this.tone(1320, 0.14, 'square', 0.06, null, true), 70); },
+  countdown(go) { this.tone(go ? 1760 : 880, go ? 0.6 : 0.25, 'square', 0.07, null, true); },
+  alarm() { for (let k = 0; k < 6; k++) setTimeout(() => this.tone(k % 2 ? 820 : 1040, 0.09, 'square', 0.05, null, false, { echo: 0.4 }), k * 95); },
+  garage() { this.noise(1.1, 0.16, 500, 'bandpass'); setTimeout(() => this.thud(), 1000); },
   hurt() { this.tone(320, 0.12, 'sawtooth', 0.09, 120); },
   doorWhoosh() { this.noise(0.45, 0.12, 2500, 'bandpass'); },
   chime() { this.tone(659, 0.6, 'sine', 0.08, null, true); setTimeout(() => this.tone(523, 0.9, 'sine', 0.08, null, true), 380); },
@@ -249,9 +369,21 @@ const Snd = {
     this.engineGain.gain.setTargetAtTime(this.muted ? 0 : engineLevel * 0.06, t, 0.08);
     this.engineOsc.frequency.setTargetAtTime(55 + engineLevel * 170, t, 0.08);
     this.skidGain.gain.setTargetAtTime(this.muted ? 0 : skidLevel * 0.05, t, 0.05);
+    // сирены: на 1–2 звёздах «йелп» (две ноты), с 3 звёзд — плавный вой; высота × Доплер
     this.sirenT += dt;
-    if (this.sirenT > 0.35) { this.sirenT = 0; this.sirenOsc.frequency.value = this.sirenOsc.frequency.value > 800 ? 700 : 950; }
-    this.sirenGain.gain.setTargetAtTime(this.muted ? 0 : sirenLevel * 0.05, t, 0.1);
+    const vs = gameState === 'playing' && sirenLevel > 0 ? (this.sirenSet || []) : [];
+    const wail = 0.5 + 0.5 * Math.sin(this.sirenT * 2.3);
+    const base = wanted >= 3 ? 620 + 520 * wail : (Math.floor(this.sirenT / 0.35) % 2 ? 950 : 700);
+    for (let i = 0; i < this.sirens.length; i++) {
+      const V = this.sirens[i], S = vs[i];
+      V.g.gain.setTargetAtTime(S && !this.muted ? S.g * 0.055 : 0, t, 0.08);
+      if (S) {
+        const f = base * S.dop * (i ? 1.04 : 1);
+        V.o.frequency.setTargetAtTime(f, t, 0.025); V.o2.frequency.setTargetAtTime(f, t, 0.025);
+        if (V.p) V.p.pan.setTargetAtTime(S.pan, t, 0.1);
+      }
+    }
+    this.rainGain.gain.setTargetAtTime(this.muted ? 0 : weather.rainK * 0.06 + (weather.kind === 'storm' ? 0.01 : 0), t, 0.6);
   }
 };
 
@@ -268,12 +400,16 @@ addEventListener('keydown', e => {
   Snd.init();
   if (k === 'm') { Snd.muted = !Snd.muted; toast(Snd.muted ? 'Звук выключен' : 'Звук включён'); }
   if (gameState === 'shop') { if (k === 'escape' || (k === 'e' && !e.repeat)) closeShop(); return; }
+  if (gameState === 'dialog') { if (['enter', ' ', 'e', 'escape'].includes(k) && !e.repeat) advanceDialog(); return; }
   if (k === 'p' || k === 'escape') togglePause();
   if (gameState === 'playing' && player) {
     if (k >= '1' && k <= '5') slotWeapon(+k - 1);
     if (k === 'q') cycleWeapon(-1);
     if (k === 'tab') { e.preventDefault(); cycleWeapon(1); }
     if (k === 'g') detonateC4();
+    if (k === 'y' && phone.ring) answerPhone(true);
+    if (k === 'n' && phone.ring) answerPhone(false);
+    if (k === 'j' && !e.repeat) requestJob();
   }
   if (k === 'r' && (gameState === 'wasted' || gameState === 'busted')) restart();
   if (k === 'enter' && gameState === 'menu') startGame();
@@ -354,7 +490,7 @@ function addProp(type, x, y) {
 }
 function genWorld() {
   buildings = []; props = []; cars = []; peds = []; particles = []; pickups = []; bullets = []; floaters = []; pendingBooms = []; hydrants = []; carParts = [];
-  hospital = null; station = null; roadblocks = []; shop = null; blocks = []; overlays = [];
+  hospital = null; station = null; roadblocks = []; shop = null; blocks = []; overlays = []; garage = null; bank = null;
   projectiles = []; flames = []; fires = []; crates = []; crateT = 0;
   for (let i = 0; i < CELLS; i++) for (let j = 0; j < CELLS; j++) {
     const bx = i * PITCH + ROAD / 2, by = j * PITCH + ROAD / 2;
@@ -387,6 +523,7 @@ function genWorld() {
       addProp('trash', sh.x + sh.w + 14, sh.doorY + 10);
       continue;
     }
+    if (genSpecialV2(i, j, bx, by)) continue;
     genBlock(i, j, bx, by);
     const nProps = randi(2, 5);
     for (let k = 0; k < nProps; k++) {
@@ -924,6 +1061,7 @@ function makePed(x, y) {
     downT: 0, dead: false, fallAngle: 0, fallT: 0, getUpAt: 3, pose: 0, bloodT: 0, moveAng: 0, bubble: null, bubbleT: 0,
     skin: choice(SKINS), shirt: c.shirt, pants: c.pants, hair: choice(HAIRS), cap: Math.random() < 0.25,
     speed: rand(38, 58), panicSpeed: rand(125, 165), chatterT: rand(4, 20),
+    umbrella: Math.random() < 0.5 ? choice(UMBRELLAS) : null,
   };
 }
 function spawnPed(x, y) {
@@ -1327,7 +1465,7 @@ function explode(x, y, radius, byPlayer) {
   spawnParticles(x, y, 20, { type: 'spark', color: '#ffd700', spMin: 150, spMax: 420, lifeMin: 0.2, lifeMax: 0.7, sMin: 2, sMax: 4, grav: 300 });
   particles.push({ x, y, vx: 0, vy: 0, life: 0, maxLife: 0.45, size: 10, color: '#ffffff', type: 'ring', grav: 0, rot: 0, vr: 0, maxR: radius * 1.6 });
   cam.shake = Math.min(22, cam.shake + 14);
-  Snd.explosion();
+  Snd.explosion(x, y);
   for (const c of cars) {
     const d = Math.hypot(c.x - x, c.y - y);
     if (d < radius + 30) {
@@ -1364,11 +1502,12 @@ function knockPed(p, vx, vy, byExplosion, byPlayer, nonLethal) {
   }
   if (Math.random() < 0.75) spawnMoney(p.x, p.y, randi(40, 160));
   if (Math.random() < 0.5) pedSay(p, choice(['ААА!', 'Ой!', 'Мама!', 'Помогите!', 'О нет!']));
-  Snd.scream();
+  Snd.scream(p.x, p.y);
+  if (p.gang) gangHit(p, byPlayer);
   for (const q of peds) if (q !== p && dist2(q.x, q.y, p.x, p.y) < 160 * 160) pedFlee(q, p.x, p.y);
 }
 function pedFlee(p, x, y) {
-  if (p.state === 'downed' || p.cop) return;
+  if (p.state === 'downed' || p.cop || p.gang) return;
   p.state = 'flee'; p.stateT = rand(2, 4); p.threatX = x; p.threatY = y;
   if (Math.random() < 0.4) pedSay(p, choice(['ААА!', 'Беги!', 'Полиция!', 'Что происходит?!', 'Спасите!']));
 }
@@ -1586,7 +1725,7 @@ function updateCar(c, dt, input) {
   } else c.brakeT = 0;
   vf -= vf * 0.35 * dt;
   vf = clamp(vf, -t.max * 0.35, t.max);
-  const grip = input.handbrake ? 1.1 : t.grip;
+  const grip = input.handbrake ? 1.1 : t.grip * (1 - weather.rainK * 0.35);   // мокрый асфальт — заносит
   vl *= Math.exp(-grip * dt);
   const sf = clamp(Math.abs(vf) / 50, 0, 1) * (1 - clamp(Math.abs(vf) / t.max, 0, 1) * 0.3);
   c.angle += input.steer * t.turn * sf * dt * (vf < 0 ? -1 : 1);
@@ -3026,7 +3165,7 @@ function carAnimFade() {
 function updateBullets(dt) {
   for (let i = bullets.length - 1; i >= 0; i--) {
     const b = bullets[i];
-    const byCop = b.owner === 'cop';
+    const byCop = b.owner === 'cop', npc = byCop || b.owner === 'gang';
     b.life -= dt;
     b.x += b.vx * dt; b.y += b.vy * dt;
     let dead = b.life <= 0;
@@ -3037,9 +3176,9 @@ function updateBullets(dt) {
       }
     }
     // полицейская пуля попадает в игрока / его машину
-    if (!dead && byCop && gameState === 'playing') {
+    if (!dead && npc && gameState === 'playing') {
       if (player.state === 'foot' && dist2(b.x, b.y, player.x, player.y) < 13 * 13) {
-        damagePlayer(copParams().dmg); Snd.hurt();
+        damagePlayer(b.dmg || copParams().dmg); Snd.hurt();
         spawnParticles(b.x, b.y, 6, { type: 'spark', color: '#b71c1c', spMin: 40, spMax: 140, lifeMin: 0.15, lifeMax: 0.4, sMin: 2, sMax: 3.5, grav: 150 });
         dead = true;
       } else if (player.state === 'driving' && player.car) {
@@ -3048,7 +3187,7 @@ function updateBullets(dt) {
           // пуля прилетела со стороны без двери / с выбитым стеклом — попадает в водителя
           const ix = b.x - b.vx * 0.02, iy = b.y - b.vy * 0.02, ex = carExposure(pc, carHitLocal(pc, ix, iy));
           damageCar(pc, 4, false, ix, iy, 'bullet');
-          if (ex > 0) { damagePlayer(copParams().dmg * ex); Snd.hurt(); blood(b.x, b.y, 3); }
+          if (ex > 0) { damagePlayer((b.dmg || copParams().dmg) * ex); Snd.hurt(); blood(b.x, b.y, 3); }
           else damagePlayer(1.2);
           spawnParticles(b.x, b.y, 5, { type: 'spark', color: ex > 0 ? '#b71c1c' : '#ffd700', spMin: 60, spMax: 200, lifeMin: 0.1, lifeMax: 0.4, sMin: 1.5, sMax: 3, grav: 200 });
           dead = true;
@@ -3056,22 +3195,24 @@ function updateBullets(dt) {
       }
     }
     if (!dead) for (const p of peds) {
-      if (p.state === 'downed' || (byCop && p.cop) || (b.hit && b.hit.includes(p))) continue;
+      if (p.state === 'downed' || (byCop && p.cop) || (b.gang && p.gang === b.gang) || (b.hit && b.hit.includes(p))) continue;
       if (dist2(b.x, b.y, p.x, p.y) < 15 * 15) {
-        if (b.knock) { const v = Math.hypot(b.vx, b.vy) || 1; knockPed(p, b.vx / v * b.knock, b.vy / v * b.knock, !!b.lethal, !byCop); }
-        else knockPed(p, b.vx * 0.35, b.vy * 0.35, false, !byCop);
-        if (!byCop) { if (!p.cop) addCrime(1); addCombo(); stats.pedsHit++; blood(b.x, b.y, 5); }
+        // бойцы банд держат 3 попадания от чужих стволов (перестрелки длятся дольше); игрок валит с одного
+        if (npc && p.gang && --p.hp > 0) { blood(b.x, b.y, 3); p.aggro = 6; p.losT = 0; dead = true; break; }
+        if (b.knock) { const v = Math.hypot(b.vx, b.vy) || 1; knockPed(p, b.vx / v * b.knock, b.vy / v * b.knock, !!b.lethal, !npc); }
+        else knockPed(p, b.vx * 0.35, b.vy * 0.35, false, !npc);
+        if (!npc) { if (!p.cop) addCrime(1); addCombo(); stats.pedsHit++; blood(b.x, b.y, 5); }
         if (b.pierce > 0) { b.pierce--; (b.hit = b.hit || []).push(p); continue; }
         dead = true; break;
       }
     }
     if (!dead) for (const c of cars) {
-      if (c.wrecked || (byCop && (c.ai === 'cop' || c.driver === player)) || (!byCop && c === player.car) || (b.hit && b.hit.includes(c))) continue;
+      if (c.wrecked || (npc && (c.driver === player || (byCop && c.ai === 'cop'))) || (!npc && c === player.car) || (b.hit && b.hit.includes(c))) continue;
       if (dist2(b.x, b.y, c.x, c.y) < (c.wid * 0.9 + 6) * (c.wid * 0.9 + 6)) {
-        damageCar(c, b.carDmg || 7, !byCop, b.x - b.vx * 0.02, b.y - b.vy * 0.02, 'bullet');
-        if (!byCop && c.ai === 'traffic' && Math.random() < 0.3) c.ai = null;
-        if (b.pierce > 0) { b.pierce--; (b.hit = b.hit || []).push(c); if (!byCop && c.ai === 'cop') addCrime(1); continue; }
-        if (!byCop && c.ai === 'cop') addCrime(1);
+        damageCar(c, b.carDmg || 7, !npc, b.x - b.vx * 0.02, b.y - b.vy * 0.02, 'bullet');
+        if (!npc && c.ai === 'traffic' && Math.random() < 0.3) c.ai = null;
+        if (b.pierce > 0) { b.pierce--; (b.hit = b.hit || []).push(c); if (!npc && c.ai === 'cop') addCrime(1); continue; }
+        if (!npc && c.ai === 'cop') addCrime(1);
         spawnParticles(b.x, b.y, 5, { type: 'spark', color: '#ffd700', spMin: 60, spMax: 200, lifeMin: 0.1, lifeMax: 0.4, sMin: 1.5, sMax: 3, grav: 200 });
         dead = true; break;
       }
@@ -3079,7 +3220,7 @@ function updateBullets(dt) {
     if (!dead) for (const p of props) {
       if (!p.alive) continue;
       if (dist2(b.x, b.y, p.x, p.y) < (p.r + 4) * (p.r + 4)) {
-        if (!HARD_PROPS[p.type]) destroyProp(p, byCop ? { driver: null } : null);
+        if (!HARD_PROPS[p.type]) destroyProp(p, npc ? { driver: null } : null);
         dead = true; break;
       }
     }
@@ -3153,13 +3294,14 @@ function updatePed(p, dt) {
   p.bubbleT -= dt; if (p.bubbleT <= 0) p.bubble = null;
   if (p.burnT > 0 && updateBurning(p, dt)) return;
   if (p.cop && p.state !== 'downed') { updateOfficer(p, dt); return; }
+  if (p.gang && p.state !== 'downed') { updateGangster(p, dt); return; }
   if (p.state === 'downed') {
     p.x += p.vx * dt; p.y += p.vy * dt;
     p.vx *= Math.exp(-4 * dt); p.vy *= Math.exp(-4 * dt);
     p.animSpeed = 0;
     collideBuildings(p, p.r);
     p.fallT += dt; p.bloodT += dt;
-    if (!p.dead) { p.downT += dt; if (p.downT > p.getUpAt) { p.state = p.cop ? 'cop' : 'walk'; p.target = randomSidewalkPoint(p.x, p.y, 80, 400); if (p.hijacked && !p.cop) { p.hijacked = false; pedFlee(p, player.x, player.y); pedSay(p, choice(['Полиция! Угон!', 'Верни машину!', 'Бандит!'])); } } }
+    if (!p.dead) { p.downT += dt; if (p.downT > p.getUpAt) { p.state = p.cop ? 'cop' : p.gang ? 'gang' : 'walk'; p.target = randomSidewalkPoint(p.x, p.y, 80, 400); if (p.hijacked && !p.cop) { p.hijacked = false; pedFlee(p, player.x, player.y); pedSay(p, choice(['Полиция! Угон!', 'Верни машину!', 'Бандит!'])); } } }
     return;
   }
   let tx, ty, sp;
@@ -3171,7 +3313,7 @@ function updatePed(p, dt) {
     if (p.stateT <= 0) { p.state = 'walk'; p.target = randomSidewalkPoint(p.x, p.y, 80, 400); }
   } else {
     if (!p.target || Math.hypot(p.target.x - p.x, p.target.y - p.y) < 10) p.target = randomSidewalkPoint(p.x, p.y, 60, 420);
-    tx = p.target.x; ty = p.target.y; sp = p.speed;
+    tx = p.target.x; ty = p.target.y; sp = p.speed * (1 + weather.rainK * (p.umbrella ? 0.1 : 0.45));
     p.chatterT -= dt;
     if (p.chatterT <= 0) { p.chatterT = rand(6, 18); if (Math.random() < 0.4) pedSay(p, choice(['Хороший день!', '...', 'Куда спешишь?', 'Погода супер', 'Хм...'])); }
   }
@@ -3213,6 +3355,7 @@ function updateCars(dt) {
     if (c.driver === player) continue;
     if (c.ai === 'cop') updateCop(c, dt);
     else if (c.ai === 'traffic') updateTraffic(c, dt);
+    else if (c.ai === 'racer') updateRacer(c, dt);
     else if (Math.hypot(c.vx, c.vy) > 2) {
       const fr = c.stopping ? 7 : 3;
       c.vx *= Math.exp(-fr * dt); c.vy *= Math.exp(-fr * dt);
@@ -3406,7 +3549,7 @@ function drawBuildings() {
   // тени от высоты (солнце слева сверху)
   ctx.fillStyle = 'rgba(0,0,0,0.24)';
   for (const b of vis) {
-    if (b.hospital || b.station || b.shop) continue;
+    if (b.hospital || b.station || b.shop || b.garageB || b.bankB) continue;
     const sh = 4 + b.hgt * 5;
     ctx.beginPath(); ctx.moveTo(b.x + b.w, b.y); ctx.lineTo(b.x + b.w + sh, b.y + sh); ctx.lineTo(b.x + b.w + sh, b.y + b.h + sh);
     ctx.lineTo(b.x + sh, b.y + b.h + sh); ctx.lineTo(b.x, b.y + b.h); ctx.lineTo(b.x + b.w, b.y + b.h); ctx.closePath(); ctx.fill();
@@ -3415,6 +3558,8 @@ function drawBuildings() {
     if (b.hospital) { drawHospital(b); continue; }
     if (b.station) { drawStation(b); continue; }
     if (b.shop) { drawShopBuilding(b); continue; }
+    if (b.garageB) { drawGarage(b); continue; }
+    if (b.bankB) { drawBank(b); continue; }
     const near = player && Math.abs(player.x - (b.x + b.w/2)) < b.w/2 + 30 && Math.abs(player.y - (b.y + b.h/2)) < b.h/2 + 30;
     ctx.globalAlpha = near ? 0.3 : 1;
     drawRoof(b);
@@ -3716,7 +3861,11 @@ function drawDownedPed(p) {
 }
 function drawPed(p) {
   if (p.state === 'downed') drawDownedPed(p);
-  else drawPersonBody(p);
+  else {
+    drawPersonBody(p);
+    if (p.band) drawBandana(p);
+    if (p.umbrella && weather.rainK > 0.3 && !p.cop && !p.gang) drawUmbrella(p);
+  }
   if (p.bubble && p.bubbleT > 0) {
     ctx.font = 'bold 11px Arial';
     const w = ctx.measureText(p.bubble).width + 12;
@@ -3806,6 +3955,7 @@ function render() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#20242c'; ctx.fillRect(0, 0, viewW, viewH);
   const shx = rand(-cam.shake, cam.shake), shy = rand(-cam.shake, cam.shake);
+  cam.shx = shx; cam.shy = shy;
   ctx.save();
   // камера с зумом и наклоном вокруг центра экрана
   ctx.translate(viewW / 2 + shx, viewH / 2 + shy);
@@ -3814,6 +3964,9 @@ function render() {
   ctx.translate(-(cam.x + viewW / 2), -(cam.y + viewH / 2));
   ctx.drawImage(groundCanvas, 0, 0);
   ctx.drawImage(skidCanvas, 0, 0);
+  drawTurf();
+  drawWeatherGround();
+  drawMissionWorld();
   drawTrafficLights(0);
   drawProps();
   drawCarParts();
@@ -3832,6 +3985,7 @@ function render() {
   drawTrafficLights(1);
   drawBuildings();
   drawOverlays();
+  ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); drawLighting(); ctx.restore();
   drawFloaters();
   if (gameState === 'playing' && player.state === 'foot' && nearShop()) {
     ctx.font = 'bold 13px Arial'; ctx.textAlign = 'center';
@@ -3848,8 +4002,10 @@ function render() {
     }
   }
   ctx.restore();
+  drawRainScreen();
   drawCinematic();
   if (gameState === 'playing' || gameState === 'paused') drawHUD();
+  if (gameState === 'dialog') drawDialog();
   if (touchMove.active) {
     ctx.globalAlpha = 0.25; ctx.fillStyle = '#ffffff';
     ctx.beginPath(); ctx.arc(touchMove.ox, touchMove.oy, 42, 0, TAU); ctx.fill();
@@ -3877,6 +4033,7 @@ function drawEdgeMarkers() {
   const marks = [];
   if (shop && wanted === 0) marks.push({ x: shop.doorX, y: shop.doorY ?? (shop.y + shop.h / 2), kind: 'shop' });
   if (wanted > 0) for (const c of cars) if (c.ai === 'cop' && !c.wrecked && dist2(c.x, c.y, player.x, player.y) < 1500 * 1500) marks.push({ x: c.x, y: c.y, kind: 'cop' });
+  marks.push(...missionMarks());
   const mg = 30, cx = viewW / 2, cy = viewH / 2;
   for (const m of marks) {
     const sp = worldToScreen(m.x, m.y);
@@ -3885,11 +4042,14 @@ function drawEdgeMarkers() {
     let px = cx + dx * k, py = cy + dy * k;
     const a = Math.atan2(dy, dx);
     // не залезать на панели HUD
-    if (px < 215 && py < 165) { if (Math.abs(dy) * viewW > Math.abs(dx) * viewH) px = 228; else py = 178; }
-    if (px > viewW - 160 && py < 62) py = 74;
+    if (px < 215 && py < 188) { if (Math.abs(dy) * viewW > Math.abs(dx) * viewH) px = 228; else py = 200; }
+    if (px > viewW - 160 && py < 84) py = 96;
+    if (phone.ring && px > viewW - 330 && py < 156) py = 168;
+    if (mission && Math.abs(px - viewW / 2) < 230 && py < 90) py = 104;   // не налезать на панель задания
     if (player.state === 'driving' && px > viewW - 265 && py > viewH - 100) { if (Math.abs(dy) * viewW > Math.abs(dx) * viewH) px = viewW - 278; else py = viewH - 112; }
     ctx.save(); ctx.translate(px, py);
-    if (m.kind === 'cop') {
+    if (m.kind === 'mission') drawEdgeMission(m, px, py, a, cy);
+    else if (m.kind === 'cop') {
       ctx.rotate(a); ctx.fillStyle = Math.floor(time * 5) % 2 ? '#ff2d2d' : '#2d7dff';
       ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-6, -7); ctx.lineTo(-3, 0); ctx.lineTo(-6, 7); ctx.closePath(); ctx.fill();
     } else {
@@ -3963,10 +4123,11 @@ function drawHUD() {
     g.addColorStop(1, 'rgba(255,0,0,' + (0.35 * (1 - player.health / 40)) + ')');
     ctx.fillStyle = g; ctx.fillRect(0, 0, viewW, viewH);
   }
+  drawMissionHUD();
   if (hintT > 0) {
     ctx.globalAlpha = clamp(hintT, 0, 1);
     ctx.font = '13px Arial'; ctx.fillStyle = '#ffffff';
-    ctx.fillText('WASD — движение • E — в машину • ЛКМ — огонь • 1–5/Q/колесо — оружие • Space — удар/ручник • красная стрелка у края экрана — оружейный магазин', 14, viewH - 14);
+    ctx.fillText('WASD • E — машина • ЛКМ — огонь • 1–5 — оружие • буква-маркер — миссия • J — работа • Y/N — звонок', 14, viewH - 14);
     ctx.globalAlpha = 1;
   }
 }
@@ -3983,6 +4144,8 @@ const SCENE_THEME = {
 };
 function startDeath(kind) {
   kind = kind || 'wasted';
+  if (mission) failMission(mission, kind === 'busted' ? 'Тебя арестовали' : 'Ты погиб');
+  phone.ring = null; player.bag = false;
   if (player.anim) { if (player.anim.car) player.anim.car.doorHold = false; player.anim = null; }
   gameState = 'dying';
   if (kind === 'wasted') stats.deaths++; else stats.arrests++;
@@ -4255,11 +4418,1388 @@ function initGame() {
   combo = { count: 0, timer: 0, mult: 1 };
   playTime = 0;
   milestonesHit = new Set();
+  initTurf(); initMissions();
   stats = { earned: 0, carsDestroyed: 0, pedsHit: 0, propsDestroyed: 0, deaths: 0, arrests: 0 };
   roadblockCd = 6;
   death = null; respawn = null; timeScale = 1;
   cam.x = player.x - viewW / 2; cam.y = player.y - viewH / 2; cam.shake = 0; cam.zoom = camBaseZoom(); cam.rot = 0;
   Snd.muffle(0);
+}
+
+// =====================================================================
+// ================= v0.2: ЖИВОЙ МИР — ВРЕМЯ СУТОК, ПОГОДА, СВЕТ =========
+// =====================================================================
+// Сутки длятся 12 минут: 1 реальная секунда = 2 игровые минуты.
+// Ночь: экран темнеет, светят фонари, фары, мигалки, огонь, вывески.
+// Погода: ясно → дождь → гроза; в дождь асфальт мокрый, машины скользят, у прохожих зонты.
+const DAY_SPEED = 2;            // игровых минут в реальную секунду
+let clockMin = 17 * 60;         // время суток в минутах
+let weather = { kind: 'clear', t: 70, rainK: 0, target: 0, flash: 0, boltT: 12, wind: 0.35 };
+let rainDrops = [], splashes = [], lightCv = null, lightCtx = null;
+const UMBRELLAS = ['#e53935', '#1e88e5', '#212121', '#fdd835', '#8e24aa', '#43a047', '#f4511e', '#546e7a'];
+
+function clockStr() { const m = Math.floor(clockMin) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+// 0 — день, 1 — глубокая ночь
+function nightK() {
+  const h = (clockMin % 1440) / 60;
+  if (h >= 7 && h < 18) return 0;
+  if (h >= 18 && h < 21) return easeIO((h - 18) / 3);
+  if (h >= 21 || h < 4.5) return 1;
+  return 1 - easeIO((h - 4.5) / 2.5);
+}
+// закат (оранжевый) и рассвет (розовый)
+function duskK() { const h = (clockMin % 1440) / 60; return h >= 16.5 && h < 20.5 ? Math.sin((h - 16.5) / 4 * Math.PI) : 0; }
+function dawnK() { const h = (clockMin % 1440) / 60; return h >= 4.5 && h < 8 ? Math.sin((h - 4.5) / 3.5 * Math.PI) : 0; }
+
+function updateLivingWorld(dt) {
+  clockMin = (clockMin + dt * DAY_SPEED) % 1440;
+  // погода: смена состояний
+  const W = weather;
+  W.t -= dt;
+  if (W.t <= 0) {
+    const r = Math.random();
+    W.kind = W.kind !== 'clear' ? (r < 0.75 ? 'clear' : 'rain') : (r < 0.55 ? 'clear' : r < 0.85 ? 'rain' : 'storm');
+    W.t = W.kind === 'clear' ? rand(110, 220) : rand(70, 140);
+    W.wind = rand(0.15, 0.6) * (Math.random() < 0.5 ? -1 : 1);
+    if (W.kind !== 'clear' && gameState === 'playing') toast(W.kind === 'storm' ? 'Надвигается гроза' : 'Начинается дождь');
+  }
+  W.target = W.kind === 'clear' ? 0 : W.kind === 'rain' ? 0.7 : 1;
+  W.rainK += clamp(W.target - W.rainK, -dt * 0.06, dt * 0.06);
+  W.flash = Math.max(0, W.flash - dt * 2.4);
+  if (W.kind === 'storm' && W.rainK > 0.6) {
+    W.boltT -= dt;
+    if (W.boltT <= 0) {
+      W.boltT = rand(7, 18); W.flash = 1;
+      const near = Math.random();
+      setTimeout(() => Snd.thunder(near), 250 + (1 - near) * 2200);
+    }
+  }
+  // брызги от капель — в мировых координатах, только в поле зрения
+  if (W.rainK > 0.05) {
+    const n = Math.floor(W.rainK * 70 * dt + Math.random());
+    const hw = viewW / 2 / cam.zoom, hh = viewH / 2 / cam.zoom, cx = cam.x + viewW / 2, cy = cam.y + viewH / 2;
+    for (let i = 0; i < n; i++) splashes.push({ x: cx + rand(-hw, hw), y: cy + rand(-hh, hh), t: 0 });
+  }
+  for (let i = splashes.length - 1; i >= 0; i--) { splashes[i].t += dt; if (splashes[i].t > 0.35) splashes.splice(i, 1); }
+  if (splashes.length > 260) splashes.splice(0, splashes.length - 260);
+}
+
+// мокрый асфальт и брызги (мировые координаты, под машинами)
+function drawWeatherGround() {
+  const k = weather.rainK; if (k < 0.02) return;
+  const hw = viewW / 2 / cam.zoom + 40, hh = viewH / 2 / cam.zoom + 40, cx = cam.x + viewW / 2, cy = cam.y + viewH / 2;
+  ctx.fillStyle = 'rgba(20,32,52,' + (0.2 * k) + ')'; ctx.fillRect(cx - hw, cy - hh, hw * 2, hh * 2);
+  ctx.strokeStyle = 'rgba(200,220,255,' + (0.5 * k) + ')'; ctx.lineWidth = 0.8;
+  for (const s of splashes) { const r = 1 + s.t * 14; ctx.globalAlpha = 1 - s.t / 0.35; ctx.beginPath(); ctx.ellipse(s.x, s.y, r, r * 0.6, 0, 0, TAU); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+}
+// зонты у прохожих
+function drawUmbrella(p) {
+  ctx.save(); ctx.translate(p.x + Math.cos(p.angle) * 2, p.y + Math.sin(p.angle) * 2); ctx.rotate(p.angle + time * 0.3 * (p.speed > 50 ? 1 : -1));
+  ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.arc(4, 5, 16, 0, TAU); ctx.fill();
+  ctx.fillStyle = p.umbrella; ctx.beginPath(); ctx.arc(0, 0, 16, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  for (let i = 0; i < 8; i += 2) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 16, i * TAU / 8, (i + 1) * TAU / 8); ctx.closePath(); ctx.fill(); }
+  ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 0.8;
+  for (let i = 0; i < 8; i++) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(i * TAU / 8) * 16, Math.sin(i * TAU / 8) * 16); ctx.stroke(); }
+  ctx.fillStyle = '#ddd'; ctx.beginPath(); ctx.arc(0, 0, 1.6, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+// дождь поверх всего (экранные координаты) и вспышки молний
+function drawRainScreen() {
+  const k = weather.rainK;
+  if (k > 0.02) {
+    const want = Math.floor(380 * k);
+    while (rainDrops.length < want) rainDrops.push({ x: rand(-80, viewW + 80), y: rand(-viewH, viewH), l: rand(10, 22), v: rand(900, 1300) });
+    if (rainDrops.length > want) rainDrops.length = want;
+    const wx = weather.wind, dt = 1 / 60;
+    ctx.strokeStyle = 'rgba(190,210,240,' + (0.18 + 0.22 * k) + ')'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const d of rainDrops) {
+      if (gameState === 'playing' || gameState === 'menu' || gameState === 'dialog') { d.y += d.v * dt; d.x += d.v * wx * dt; }
+      if (d.y > viewH + 20 || d.x < -100 || d.x > viewW + 100) { d.y = rand(-60, -10); d.x = rand(-80, viewW + 80); }
+      ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - d.l * wx, d.y - d.l);
+    }
+    ctx.stroke();
+  } else rainDrops.length = 0;
+  if (weather.flash > 0) { ctx.fillStyle = 'rgba(225,235,255,' + (weather.flash * 0.55) + ')'; ctx.fillRect(0, 0, viewW, viewH); }
+}
+
+// ---------- Свет ----------
+function camApply(g) {
+  g.translate(viewW / 2 + (cam.shx || 0), viewH / 2 + (cam.shy || 0));
+  if (cam.rot) g.rotate(cam.rot);
+  g.scale(cam.zoom, cam.zoom);
+  g.translate(-(cam.x + viewW / 2), -(cam.y + viewH / 2));
+}
+function inView(x, y, m) {
+  const hw = viewW / 2 / cam.zoom + (m || 0), hh = viewH / 2 / cam.zoom + (m || 0);
+  return Math.abs(x - cam.x - viewW / 2) < hw && Math.abs(y - cam.y - viewH / 2) < hh;
+}
+// список источников света: { x, y, r, a — сила «просвета», col — цвет свечения, glow — сила свечения, cone }
+function collectLights() {
+  const L = [], nk = nightK(), wet = 1 + weather.rainK * 0.25;
+  for (const p of props) {
+    if (!p.alive || !inView(p.x, p.y, 140)) continue;
+    if (p.type === 'lamp') L.push({ x: p.x, y: p.y, r: 96 * wet, a: 0.92, col: '255,206,130', glow: 0.22 });
+    else if (p.type === 'tlight') L.push({ x: p.x, y: p.y, r: 34, a: 0.6 });
+    else if (p.type === 'pump') L.push({ x: p.x, y: p.y, r: 60, a: 0.7, col: '220,240,255', glow: 0.1 });
+  }
+  for (const c of cars) {
+    if (c.wrecked || !inView(c.x, c.y, 220)) continue;
+    const driven = c.driver === player || c.ai === 'traffic' || c.ai === 'cop' || c.ai === 'racer' || (c.occupant && Math.hypot(c.vx, c.vy) > 5);
+    if (driven) {
+      const D = c.dmg ? c.dmg.dent : null;
+      for (const sd of [-1, 1]) {
+        if (D && D[sd < 0 ? 0 : 4] > 3) continue;           // фара разбита
+        const f = carLocal(c, c.len / 2, sd * c.wid * 0.3);
+        L.push({ x: f.x, y: f.y, r: 175, a: 0.85, col: '255,245,200', glow: 0.07, cone: { ang: c.angle + sd * 0.06, spread: 0.36 } });
+      }
+      const b = carLocal(c, -c.len / 2, 0);
+      L.push({ x: b.x, y: b.y, r: c.brakeLight ? 40 : 26, a: 0.55, col: '255,30,30', glow: c.brakeLight ? 0.4 : 0.22 });
+    }
+    if ((c.type === 'police' && (c.ai === 'cop' || c.driver === player)) || c.ambulance) {
+      const ph = Math.floor(time * 5 + (c.lightPhase || 0)) % 2;
+      L.push({ x: c.x, y: c.y, r: 105, a: 0.7, col: ph ? '60,120,255' : '255,40,40', glow: 0.42 });
+    }
+  }
+  for (const f of fires) if (inView(f.x, f.y, 100)) L.push({ x: f.x, y: f.y, r: (f.r || 30) * 3, a: 0.85, col: '255,140,50', glow: 0.35 * clamp(f.t / Math.max(f.max || 1, 0.01), 0.3, 1) });
+  let pc = 0;
+  for (const p of particles) {
+    if (pc > 50) break;
+    if ((p.type === 'fire' || p.type === 'flash') && inView(p.x, p.y, 60)) { pc++; L.push({ x: p.x, y: p.y, r: p.size * (p.type === 'flash' ? 9 : 5), a: 0.8 * (1 - p.life / p.maxLife), col: p.type === 'flash' ? '255,230,160' : '255,130,40', glow: 0.25 * (1 - p.life / p.maxLife) }); }
+    else if (p.type === 'ring') { pc++; L.push({ x: p.x, y: p.y, r: (p.maxR || 120) * 1.4, a: 0.9 * (1 - p.life / p.maxLife), col: '255,160,60', glow: 0.5 * (1 - p.life / p.maxLife) }); }
+  }
+  for (const f of flames) if (inView(f.x, f.y, 40)) L.push({ x: f.x, y: f.y, r: 40, a: 0.5, col: '255,150,40', glow: 0.12 });
+  for (const m of pickups) if (inView(m.x, m.y, 20)) L.push({ x: m.x, y: m.y, r: 22, a: 0.5, col: '120,255,120', glow: 0.25 });
+  // вывески особых зданий
+  if (shop) L.push({ x: shop.doorX, y: shop.y + 40, r: 120, a: 0.6, col: '255,60,60', glow: 0.3 * nk });
+  if (hospital) L.push({ x: hospital.doorX, y: hospital.doorY - 18, r: 110, a: 0.65, col: '255,80,80', glow: 0.22 });
+  if (station) L.push({ x: station.doorX, y: station.doorY + 18, r: 110, a: 0.65, col: '70,140,255', glow: 0.25 });
+  if (typeof garage !== 'undefined' && garage) L.push({ x: garage.doorX, y: garage.doorY + 16, r: 130, a: 0.7, col: '255,160,50', glow: 0.28 });
+  if (typeof bank !== 'undefined' && bank) L.push({ x: bank.doorX, y: bank.doorY + 16, r: 120, a: 0.65, col: '255,215,120', glow: 0.25 });
+  if (typeof missionLights === 'function') missionLights(L);
+  // вокруг героя немного видно всегда
+  L.push({ x: player.x, y: player.y, r: 95, a: 0.4 });
+  return L;
+}
+function punchLight(g, l, alphaMul) {
+  const a = l.a * alphaMul;
+  if (l.cone) {
+    g.save(); g.translate(l.x, l.y); g.rotate(l.cone.ang);
+    const gr = g.createRadialGradient(0, 0, 3, 0, 0, l.r);
+    gr.addColorStop(0, 'rgba(0,0,0,' + a + ')'); gr.addColorStop(0.55, 'rgba(0,0,0,' + (a * 0.55) + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(0, -3); g.lineTo(l.r, -l.r * l.cone.spread); g.quadraticCurveTo(l.r * 1.12, 0, l.r, l.r * l.cone.spread); g.lineTo(0, 3); g.closePath(); g.fill();
+    g.restore();
+  } else {
+    const gr = g.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r);
+    gr.addColorStop(0, 'rgba(0,0,0,' + a + ')'); gr.addColorStop(0.5, 'rgba(0,0,0,' + (a * 0.6) + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2);
+  }
+}
+function glowLight(l, k) {
+  if (!l.col || !l.glow) return;
+  const a = l.glow * k;
+  if (a < 0.01) return;
+  if (l.cone) {
+    ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(l.cone.ang);
+    const gr = ctx.createRadialGradient(0, 0, 2, 0, 0, l.r);
+    gr.addColorStop(0, 'rgba(' + l.col + ',' + a + ')'); gr.addColorStop(1, 'rgba(' + l.col + ',0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(0, -3); ctx.lineTo(l.r, -l.r * l.cone.spread); ctx.quadraticCurveTo(l.r * 1.12, 0, l.r, l.r * l.cone.spread); ctx.lineTo(0, 3); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  } else {
+    const r = l.r * 0.75, gr = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, r);
+    gr.addColorStop(0, 'rgba(' + l.col + ',' + a + ')'); gr.addColorStop(1, 'rgba(' + l.col + ',0)');
+    ctx.fillStyle = gr; ctx.fillRect(l.x - r, l.y - r, r * 2, r * 2);
+  }
+}
+// темнота с «дырками» от источников света + цветное свечение + оттенок заката/рассвета
+function drawLighting() {
+  const nk = nightK(), dk = Math.min(0.9, nk * 0.84 + weather.rainK * 0.16 * (1 - nk) + weather.rainK * 0.05);
+  const du = duskK(), da = dawnK();
+  if (du > 0.01) { ctx.fillStyle = 'rgba(255,120,40,' + (0.13 * du) + ')'; ctx.fillRect(0, 0, viewW, viewH); }
+  if (da > 0.01) { ctx.fillStyle = 'rgba(255,150,180,' + (0.09 * da) + ')'; ctx.fillRect(0, 0, viewW, viewH); }
+  if (dk < 0.02) return;
+  const W = Math.ceil(viewW * dpr), H = Math.ceil(viewH * dpr);
+  if (!lightCv || lightCv.width !== W || lightCv.height !== H) { lightCv = document.createElement('canvas'); lightCv.width = W; lightCv.height = H; lightCtx = lightCv.getContext('2d'); }
+  const g = lightCtx, lights = collectLights();
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.globalCompositeOperation = 'source-over';
+  g.clearRect(0, 0, viewW, viewH);
+  g.fillStyle = 'rgba(6,10,30,' + dk + ')'; g.fillRect(0, 0, viewW, viewH);
+  g.globalCompositeOperation = 'destination-out';
+  g.save(); camApply(g);
+  const lightK = clamp(nk * 1.3, 0.35, 1);       // днём в грозу светят только фары и огонь
+  for (const l of lights) punchLight(g, l, l.col === '255,206,130' ? clamp(nk * 1.4, 0, 1) : lightK);
+  g.restore();
+  g.globalCompositeOperation = 'source-over';
+  ctx.drawImage(lightCv, 0, 0, viewW, viewH);
+  // цветное свечение — аддитивно
+  ctx.save(); camApply(ctx); ctx.globalCompositeOperation = 'lighter';
+  for (const l of lights) glowLight(l, l.col === '255,206,130' ? nk : dk / 0.84);
+  ctx.restore();
+}
+// часы и погода в HUD (под звёздами розыска)
+function drawClockHUD() {
+  const x = viewW - 14 - 108, y = 52;
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; rr(ctx, x, y, 108, 26, 8); ctx.fill();
+  const nk = nightK();
+  ctx.save(); ctx.translate(x + 15, y + 13);
+  if (weather.rainK > 0.3) {
+    ctx.fillStyle = '#b0bec5'; ctx.beginPath(); ctx.arc(-3, -1, 5, 0, TAU); ctx.arc(3, -2, 6, 0, TAU); ctx.arc(7, 1, 4, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#64b5f6'; ctx.lineWidth = 1.5; ctx.beginPath();
+    for (let i = -1; i <= 1; i++) { ctx.moveTo(i * 4 + 1, 5); ctx.lineTo(i * 4 - 1, 9); } ctx.stroke();
+    if (weather.kind === 'storm') { ctx.fillStyle = '#ffd54f'; ctx.beginPath(); ctx.moveTo(2, 2); ctx.lineTo(-2, 8); ctx.lineTo(1, 8); ctx.lineTo(-1, 12); ctx.lineTo(4, 6); ctx.lineTo(1, 6); ctx.closePath(); ctx.fill(); }
+  } else if (nk > 0.5) {
+    ctx.fillStyle = '#fff3c4'; ctx.beginPath(); ctx.arc(0, 0, 7, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(30,30,40,1)'; ctx.beginPath(); ctx.arc(3.5, -2.5, 6, 0, TAU); ctx.fill();
+  } else {
+    ctx.fillStyle = '#ffd54f'; ctx.beginPath(); ctx.arc(0, 0, 5, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 1.6; ctx.beginPath();
+    for (let i = 0; i < 8; i++) { const a = i * TAU / 8; ctx.moveTo(Math.cos(a) * 7, Math.sin(a) * 7); ctx.lineTo(Math.cos(a) * 9.5, Math.sin(a) * 9.5); } ctx.stroke();
+  }
+  ctx.restore();
+  ctx.font = 'bold 15px Arial'; ctx.textAlign = 'right'; ctx.fillStyle = '#ffffff';
+  ctx.fillText(clockStr(), x + 100, y + 18); ctx.textAlign = 'left';
+}
+
+// ---------- Звук: сирены с эффектом Доплера ----------
+// два ближайших патруля; высота тона растёт, когда машина приближается, и падает, когда удаляется
+function sirenVoices() {
+  const out = [];
+  if (!player || (gameState !== 'playing' && gameState !== 'dying') || wanted <= 0) return out;
+  const L = player.state === 'driving' && player.car ? player.car : player;
+  const lvx = L.vx || 0, lvy = L.vy || 0, list = [];
+  for (const c of cars) {
+    if (c.type !== 'police' || c.wrecked || c.ai !== 'cop') continue;
+    const d = Math.hypot(c.x - player.x, c.y - player.y);
+    if (d < 1000) list.push({ c, d });
+  }
+  list.sort((a, b) => a.d - b.d);
+  for (const { c, d } of list.slice(0, 2)) {
+    const ux = (player.x - c.x) / (d || 1), uy = (player.y - c.y) / (d || 1);
+    const vr = (c.vx - lvx) * ux + (c.vy - lvy) * uy;       // скорость сближения (+ — едет к нам)
+    out.push({ dop: clamp(1500 / (1500 - vr), 0.72, 1.4), g: Math.pow(clamp(1 - d / 1000, 0, 1), 1.4), pan: clamp((c.x - player.x) / 520, -1, 1) * 0.85 });
+  }
+  return out;
+}
+
+// =====================================================================
+// ================= v0.2: БАНДЫ И РАЙОНЫ =================================
+// =====================================================================
+// Город поделён на кварталы трёх банд. Бойцы тусуются на своих улицах, на границах
+// время от времени вспыхивают войны: проигравший квартал переходит к победителю.
+// Тронешь бойца — вся банда на время становится враждебной.
+const GANGS = {
+  skulls:  { name: 'Черепа',  gen: '«Черепов»',  col: '#66bb6a', dark: '#1b5e20', shirt: '#2e7d32', pants: '#1b1b1b', tag: 'SKL', hate: 0 },
+  dragons: { name: 'Драконы', gen: '«Драконов»', col: '#ffd54f', dark: '#e65100', shirt: '#f9a825', pants: '#3e2723', tag: 'DRG', hate: 0 },
+  roses:   { name: 'Розы',    gen: '«Роз»',      col: '#f06292', dark: '#880e4f', shirt: '#c2185b', pants: '#1a1a2e', tag: 'RSS', hate: 0 },
+};
+// карта районов: строка — ряд кварталов (j), символ — столбец (i). S/D/R — банды, точка — ничья земля
+const TURF_MAP = [
+  '....DDDD',
+  '....DDDD',
+  '....DDDD',
+  '.....DDD',
+  'SSS..RRR',
+  'SSS..RRR',
+  'SSSSRRRR',
+  'SSSSRRRR',
+];
+const GW = {
+  pistol:  { rate: 0.95, spread: 0.15, dmg: 7, n: 1, snd: 'pistol' },
+  uzi:     { rate: 0.32, spread: 0.22, dmg: 4, n: 1, snd: 'smg' },
+  sawnoff: { rate: 1.35, spread: 0.28, dmg: 5, n: 4, snd: 'shotgun' },
+  ak:      { rate: 0.4,  spread: 0.13, dmg: 6, n: 1, snd: 'rifle' },
+};
+let turf = [], gangWar = null, gangWarCd = 40, gangSpawnT = 1, districtShown = undefined, districtT = 0;
+
+function initTurf() {
+  turf = [];
+  for (let i = 0; i < CELLS; i++) {
+    turf.push([]);
+    for (let j = 0; j < CELLS; j++) { const ch = TURF_MAP[j][i]; turf[i].push(ch === 'S' ? 'skulls' : ch === 'D' ? 'dragons' : ch === 'R' ? 'roses' : null); }
+  }
+  for (const k in GANGS) GANGS[k].hate = 0;
+  gangWar = null; gangWarCd = rand(35, 50); gangSpawnT = 1; districtShown = undefined; districtT = 0;
+}
+function cellOf(x, y) { return { i: clamp(Math.floor(x / PITCH), 0, CELLS - 1), j: clamp(Math.floor(y / PITCH), 0, CELLS - 1) }; }
+function gangAt(x, y) { const c = cellOf(x, y); return turf[c.i] ? turf[c.i][c.j] : null; }
+function blockRect(i, j) { return { x: i * PITCH + ROAD / 2, y: j * PITCH + ROAD / 2, w: BLOCK, h: BLOCK }; }
+// точка на тротуаре квартала (i,j) со стороны, ближайшей к (x,y)
+function sidewalkOf(i, j, x, y, jitter) {
+  const b = blockRect(i, j), inset = 13, J = jitter === undefined ? 70 : jitter;
+  const cx = b.x + BLOCK / 2, cy = b.y + BLOCK / 2, dx = x - cx, dy = y - cy;
+  if (Math.abs(dx) > Math.abs(dy)) return { x: dx > 0 ? b.x + BLOCK - inset : b.x + inset, y: clamp(cy + rand(-J, J), b.y + 30, b.y + BLOCK - 30) };
+  return { x: clamp(cx + rand(-J, J), b.x + 30, b.x + BLOCK - 30), y: dy > 0 ? b.y + BLOCK - inset : b.y + inset };
+}
+function isSpecialCell(i, j) {
+  for (const b of [hospital, station, shop, garage, bank]) if (b) { const c = cellOf(b.x + b.w / 2, b.y + b.h / 2); if (c.i === i && c.j === j) return true; }
+  return false;
+}
+function gangCount(g, side) { let n = 0; for (const p of peds) if (p.gang === g && p.state !== 'downed' && (!side || p.warSide === side)) n++; return n; }
+function gangHostile(g) { return GANGS[g].hate >= 1 || (mission && mission.hostile && mission.hostile.includes(g)); }
+
+function makeGangster(x, y, g, home, opts) {
+  const G = GANGS[g];
+  const p = makePed(clamp(x, 20, WORLD - 20), clamp(y, 20, WORLD - 20));
+  Object.assign(p, {
+    gang: g, state: 'gang', shirt: G.shirt, pants: G.pants, band: G.col,
+    cap: Math.random() < 0.3, hair: Math.random() < 0.35 ? G.dark : choice(HAIRS),
+    home: home || { x: p.x, y: p.y }, shootCd: rand(0.5, 1.4), gunT: 0, sayT: rand(1, 5), losT: rand(0, 0.3),
+    tgt: null, strafe: Math.random() < 0.5 ? -1 : 1, detourT: 0, detourS: 1, idleT: rand(0, 3), wander: null,
+    gw: choice(['pistol', 'pistol', 'pistol', 'uzi', 'sawnoff']), warPt: null, warSide: null, aggro: 0,
+    speed: rand(40, 55), umbrella: null, hp: 3,
+  }, opts || {});
+  peds.push(p);
+  return p;
+}
+function gangFire(p, T) {
+  const w = GW[p.gw] || GW.pistol;
+  let tx = T.x, ty = T.y;
+  if (T === player) { const pc = player.state === 'driving' ? player.car : null; tx += (pc ? pc.vx : player.vx) * 0.15; ty += (pc ? pc.vy : player.vy) * 0.15; }
+  const a0 = Math.atan2(ty - p.y, tx - p.x);
+  for (let k = 0; k < w.n; k++) {
+    const a = a0 + rand(-w.spread, w.spread), mx = p.x + Math.cos(a) * 14, my = p.y + Math.sin(a) * 14;
+    bullets.push({ x: mx, y: my, vx: Math.cos(a) * 620, vy: Math.sin(a) * 620, life: 0.7, owner: 'gang', gang: p.gang, dmg: w.dmg });
+  }
+  spawnParticles(p.x + Math.cos(a0) * 15, p.y + Math.sin(a0) * 15, 2, { type: 'flash', color: '#ffeaa7', spMin: 10, spMax: 50, lifeMin: 0.03, lifeMax: 0.07, sMin: 3, sMax: 6 });
+  Snd.npcGun(p.x, p.y, w.snd);
+}
+// задели бойца: банда злится, свои рядом бросаются в атаку
+function gangHit(p, byPlayer) {
+  if (!byPlayer) return;
+  const G = GANGS[p.gang];
+  G.hate = Math.min(2.5, G.hate + 0.55);
+  for (const q of peds) if (q.gang === p.gang && q !== p && dist2(q.x, q.y, p.x, p.y) < 400 * 400) { q.aggro = 25; q.losT = 0; }
+  if (Math.random() < 0.35) dropCrate(p.x + rand(-8, 8), p.y + rand(-8, 8), p.gw === 'sawnoff' ? 'sawnoff' : p.gw === 'uzi' ? 'uzi' : 'pistol', randi(10, 24), 25);
+}
+const GANG_TAUNTS = ['Это наш район!', 'Вали отсюда!', 'Чего уставился?', 'Проваливай!', 'Ищешь проблем?'];
+function updateGangster(p, dt) {
+  p.gunT -= dt; p.shootCd -= dt; p.sayT -= dt; p.losT -= dt; p.aggro -= dt;
+  const G = GANGS[p.gang], live = gameState === 'playing';
+  const hostileP = live && player.state !== 'dead' && (gangHostile(p.gang) || p.aggro > 0);
+  if (p.losT <= 0) {
+    p.losT = rand(0.25, 0.4);
+    let best = null, bd = 370;
+    if (hostileP) { const d = Math.hypot(player.x - p.x, player.y - p.y); if (d < 400 && losClear(p.x, p.y, player.x, player.y)) { best = player; bd = d * 0.85; } }
+    for (const q of peds) {
+      if (!q.gang || q.gang === p.gang || q.state === 'downed') continue;
+      const d = Math.hypot(q.x - p.x, q.y - p.y);
+      if (d < bd && losClear(p.x, p.y, q.x, q.y)) { best = q; bd = d; }
+    }
+    p.tgt = best;
+  }
+  let mvA = null, sp = 0, face = null;
+  const T = p.tgt;
+  const valid = T && (T === player ? hostileP : T.state !== 'downed' && peds.includes(T));
+  if (valid) {
+    const dx = T.x - p.x, dy = T.y - p.y, d = Math.hypot(dx, dy), toT = Math.atan2(dy, dx);
+    face = toT; p.gunT = 0.4;
+    if (d > 250) { mvA = toT; sp = 135; }
+    else if (d < 100) { mvA = toT + Math.PI; sp = 90; }
+    else { mvA = toT + p.strafe * Math.PI / 2; sp = 55; if (Math.random() < dt * 0.6) p.strafe *= -1; }
+    if (p.shootCd <= 0 && d < 400) { gangFire(p, T); p.shootCd = (GW[p.gw] || GW.pistol).rate * rand(0.85, 1.35) * (T === player ? 1.15 : 1); }
+    if (p.sayT <= 0) {
+      p.sayT = rand(3, 6);
+      if (Math.random() < 0.55) pedSay(p, T === player ? choice(['Мочи его!', 'Тебе конец!', G.name + ' не прощают!', 'Огонь!']) : choice(['За ' + G.name + '!', 'Это наша улица!', 'Валите отсюда!', 'Прикрой!']));
+    }
+  } else {
+    p.tgt = null;
+    const goal = p.warPt || p.home;
+    const d = Math.hypot(goal.x - p.x, goal.y - p.y);
+    if (d > (p.warPt ? 36 : 75)) { mvA = Math.atan2(goal.y - p.y, goal.x - p.x); sp = p.warPt ? 125 : 52; }
+    else {
+      p.idleT -= dt;
+      if (p.idleT <= 0) { p.idleT = rand(2, 6); p.wander = Math.random() < 0.6 ? { x: goal.x + rand(-45, 45), y: goal.y + rand(-45, 45) } : null; }
+      if (p.wander && Math.hypot(p.wander.x - p.x, p.wander.y - p.y) > 8) { mvA = Math.atan2(p.wander.y - p.y, p.wander.x - p.x); sp = 34; }
+      // курят и болтают друг с другом — поворачиваются к ближайшему своему
+      else for (const q of peds) if (q !== p && q.gang === p.gang && q.state === 'gang' && dist2(q.x, q.y, p.x, p.y) < 60 * 60) { face = Math.atan2(q.y - p.y, q.x - p.x); break; }
+    }
+    if (live && player.state === 'foot') {
+      const dp = Math.hypot(player.x - p.x, player.y - p.y);
+      if (dp < 80) {
+        face = Math.atan2(player.y - p.y, player.x - p.x);
+        const ally = p.gang === 'roses' && story && story.ch >= 4;
+        if (p.sayT <= 0) { p.sayT = rand(4, 8); pedSay(p, ally ? choice(['Привет, брат!', 'Мама Роза тебя ценит', 'Всё тихо']) : choice(GANG_TAUNTS)); }
+        // оружие в руках у чужака на своей земле — повод начать стрелять
+        if (!ally && dp < 60 && weaponDef().kind !== 'melee' && player.trigHeld) p.aggro = 15;
+      }
+    }
+  }
+  if (mvA !== null) officerMove(p, mvA, sp, dt);
+  else p.animSpeed = lerp(p.animSpeed, 0, 1 - Math.exp(-dt * 10));
+  if (face !== null || mvA !== null) p.angle = lerpAngle(p.angle, face !== null ? face : mvA, dt * 10);
+}
+
+function spawnCrew(i, j, g, n, near, opts) {
+  const home = sidewalkOf(i, j, near.x, near.y);
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    const p = makeGangster(home.x + rand(-26, 26), home.y + rand(-26, 26), g, { x: home.x + rand(-20, 20), y: home.y + rand(-20, 20) }, opts);
+    collideBuildings(p, p.r);
+    out.push(p);
+  }
+  return out;
+}
+function updateGangs(dt) {
+  const c = cellOf(player.x, player.y), g = turf[c.i][c.j];
+  if (g !== districtShown) { if (districtShown !== undefined) districtT = 3.2; districtShown = g; }
+  districtT -= dt;
+  for (const k in GANGS) GANGS[k].hate = Math.max(0, GANGS[k].hate - dt * 0.01);
+  // компании бойцов на своих улицах вне экрана
+  gangSpawnT -= dt;
+  if (gangSpawnT <= 0) {
+    gangSpawnT = rand(1.5, 3);
+    let nG = 0; for (const p of peds) if (p.gang) nG++;
+    if (nG < 14) {
+      const a = rand(0, TAU), d = rand(560, 820);
+      const sx = player.x + Math.cos(a) * d, sy = player.y + Math.sin(a) * d;
+      if (sx > 40 && sy > 40 && sx < WORLD - 40 && sy < WORLD - 40) {
+        const sc = cellOf(sx, sy), sg = turf[sc.i][sc.j];
+        if (sg && !isSpecialCell(sc.i, sc.j)) spawnCrew(sc.i, sc.j, sg, randi(2, 3), { x: sx, y: sy });
+      }
+    }
+  }
+  updateGangWar(dt);
+}
+// ---------- Войны банд ----------
+function borderPairs() {
+  const out = [];
+  for (let i = 0; i < CELLS; i++) for (let j = 0; j < CELLS; j++) {
+    const a = turf[i][j]; if (!a) continue;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const ni = i + di, nj = j + dj;
+      if (ni < 0 || nj < 0 || ni >= CELLS || nj >= CELLS) continue;
+      const b = turf[ni][nj];
+      if (b && b !== a && !isSpecialCell(ni, nj)) out.push({ att: a, def: b, from: { i, j }, cell: { i: ni, j: nj } });
+    }
+  }
+  return out;
+}
+function turfSize(g) { let n = 0; for (let i = 0; i < CELLS; i++) for (let j = 0; j < CELLS; j++) if (turf[i][j] === g) n++; return n; }
+function captureTurf(cell, g, quiet) {
+  const was = turf[cell.i][cell.j];
+  turf[cell.i][cell.j] = g;
+  if (!quiet) toast(GANGS[g].name + ' захватили квартал' + (was ? ' у банды ' + GANGS[was].gen : '') + '!');
+  districtShown = undefined;
+}
+function updateGangWar(dt) {
+  if (!gangWar) {
+    if (mission && mission.type === 'turf') return;
+    gangWarCd -= dt;
+    if (gangWarCd > 0) return;
+    gangWarCd = rand(55, 95);
+    const pairs = borderPairs().filter(p => turfSize(p.def) > 5);
+    if (!pairs.length) return;
+    // ближе к игроку — интереснее
+    pairs.sort((a, b) => dist2(a.cell.i * PITCH + 180, a.cell.j * PITCH + 180, player.x, player.y) - dist2(b.cell.i * PITCH + 180, b.cell.j * PITCH + 180, player.x, player.y));
+    const P = Math.random() < 0.7 ? pairs[randi(0, Math.min(3, pairs.length - 1))] : choice(pairs);
+    const center = { x: P.cell.i * PITCH + ROAD / 2 + BLOCK / 2, y: P.cell.j * PITCH + ROAD / 2 + BLOCK / 2 };
+    const live = Math.hypot(center.x - player.x, center.y - player.y) < 1000;
+    gangWar = { ...P, center, t: live ? 75 : rand(18, 30), live, started: false };
+    if (live) startLiveWar();
+    return;
+  }
+  const W = gangWar;
+  W.t -= dt;
+  if (!W.live) {
+    if (Math.hypot(W.center.x - player.x, W.center.y - player.y) < 700) { W.live = true; W.t = 75; startLiveWar(); return; }
+    if (W.t <= 0) { if (Math.random() < 0.45) captureTurf(W.cell, W.att, Math.hypot(W.center.x - player.x, W.center.y - player.y) > 1500); gangWar = null; }
+    return;
+  }
+  const na = gangCount(W.att, 'att'), nd = gangCount(W.def, 'def');
+  const far = Math.hypot(W.center.x - player.x, W.center.y - player.y) > 1150;
+  if (nd === 0 && na > 0) { captureTurf(W.cell, W.att); endWar(); }
+  else if (na === 0 || W.t <= 0 || far) { if (!far) toast(GANGS[W.def].name + ' отбили атаку ' + GANGS[W.att].gen); endWar(); }
+}
+function startLiveWar() {
+  const W = gangWar, ref = { x: W.from.i * PITCH + 180, y: W.from.j * PITCH + 180 };
+  const def = spawnCrew(W.cell.i, W.cell.j, W.def, randi(3, 4), ref, { warSide: 'def' });
+  const target = def[0] ? { x: def[0].home.x, y: def[0].home.y } : W.center;
+  const att = spawnCrew(W.from.i, W.from.j, W.att, randi(4, 5), W.center, { warSide: 'att' });
+  for (const p of att) { p.warPt = { x: target.x + rand(-30, 30), y: target.y + rand(-30, 30) }; if (Math.random() < 0.4) p.gw = choice(['uzi', 'ak']); }
+  for (const p of def) if (Math.random() < 0.3) p.gw = 'ak';
+  if (Math.hypot(W.center.x - player.x, W.center.y - player.y) < 1000) toast('Война банд: ' + GANGS[W.att].name + ' атакуют ' + GANGS[W.def].gen.replace(/[«»]/g, '') + '!');
+  W.started = true;
+}
+function endWar() {
+  for (const p of peds) if (p.warSide) { p.warSide = null; p.warPt = null; p.home = { x: p.x, y: p.y }; }
+  gangWar = null;
+}
+// ---------- Рисование районов ----------
+// лёгкий оттенок банды на кварталах + граффити-тэги по углам; квартал под атакой мигает
+function drawTurf() {
+  const vx = cam.x + viewW / 2, vy = cam.y + viewH / 2, R = Math.max(viewW, viewH) / cam.zoom * 0.75 + 260;
+  for (let i = 0; i < CELLS; i++) for (let j = 0; j < CELLS; j++) {
+    const g = turf[i][j]; if (!g) continue;
+    const b = blockRect(i, j);
+    if (Math.abs(b.x + BLOCK / 2 - vx) > R || Math.abs(b.y + BLOCK / 2 - vy) > R) continue;
+    const G = GANGS[g], war = gangWar && gangWar.live && gangWar.cell.i === i && gangWar.cell.j === j;
+    ctx.fillStyle = G.col; ctx.globalAlpha = 0.07; ctx.fillRect(b.x, b.y, BLOCK, BLOCK); ctx.globalAlpha = 1;
+    ctx.strokeStyle = G.col; ctx.lineWidth = war ? 4 : 2; ctx.globalAlpha = war ? 0.45 + 0.4 * Math.sin(time * 8) : 0.3;
+    ctx.setLineDash([14, 10]); ctx.strokeRect(b.x + 5, b.y + 5, BLOCK - 10, BLOCK - 10); ctx.setLineDash([]); ctx.globalAlpha = 1;
+    // тэги на тротуаре у двух углов
+    ctx.save(); ctx.font = 'italic 900 13px Arial Black, Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const seed = i * 7 + j * 13;
+    for (const [tx, ty, rot] of [[b.x + 30, b.y + 12, -0.12], [b.x + BLOCK - 32, b.y + BLOCK - 12, 0.1]]) {
+      ctx.save(); ctx.translate(tx, ty); ctx.rotate(rot + seeded(seed, tx) * 0.2);
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillText(G.tag, 1.2, 1.2);
+      ctx.fillStyle = G.col; ctx.globalAlpha = 0.75; ctx.fillText(G.tag, 0, 0); ctx.restore();
+    }
+    ctx.restore();
+  }
+}
+// бандана бойца — полоса цвета банды через голову
+function drawBandana(p) {
+  if (!p.band || p.state === 'downed') return;
+  ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.angle); ctx.scale(PERSON_SCALE, PERSON_SCALE);
+  const hx = 0.6 + clamp(p.animSpeed, 0, 1.8) * 0.9;
+  ctx.strokeStyle = p.band; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(hx, 0, 4.4, -1.25, 1.25); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(hx - 3.8, 0.6); ctx.lineTo(hx - 7.5, 2.4 + Math.sin(time * 6 + p.walkPhase) * 0.8); ctx.stroke();   // хвостики узла
+  ctx.restore();
+}
+function drawDistrictHUD() {
+  if (districtT <= 0 || gameState !== 'playing') return;
+  const a = clamp(districtT, 0, 1) * clamp((3.2 - districtT) * 3, 0, 1);
+  const g = districtShown, txt = g ? 'Территория банды ' + GANGS[g].gen : 'Нейтральная зона';
+  ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center';
+  ctx.font = 'italic 900 22px Arial Black, Arial';
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(txt, viewW / 2 + 2, viewH - 92);
+  ctx.fillStyle = g ? GANGS[g].col : '#e0e0e0'; ctx.fillText(txt, viewW / 2, viewH - 94);
+  if (g) { ctx.font = 'bold 12px Arial'; ctx.fillStyle = '#ffffff'; ctx.fillText(gangHostile(g) ? 'Банда враждебна — осторожно!' : (g === 'roses' && story.ch >= 4 ? 'Союзники Мамы Розы' : 'Не провоцируй бойцов'), viewW / 2, viewH - 74); }
+  ctx.restore();
+}
+
+// =====================================================================
+// ================= v0.2: МИССИИ, СЮЖЕТ, ТЕЛЕФОН ========================
+// =====================================================================
+// Сюжет: 6 миссий от трёх боссов (маркер-буква на карте и стрелка у края экрана).
+// Подработки: боссы сами звонят на телефон (Y — принять, N — сбросить, J — попросить работу).
+// Типы: доставка, угон на заказ, уличная гонка с соперниками, зачистка района, ограбление банка.
+// Награда — деньги и репутация; ранг растёт и поднимает оплату подработок.
+let garage = null, bank = null;
+let story = { ch: 0, rep: 0, done: false };
+let mission = null, dialog = null, mBanner = null, routePts = [], routeT = 0;
+let phone = { ring: null, t: 0, cd: 45 }, markerLock = false;
+const REP_RANKS = [[0, 'Новичок'], [150, 'Шестёрка'], [450, 'Бегунок'], [900, 'Свой человек'], [1600, 'Авторитет'], [3000, 'Легенда района']];
+function repRank() { let k = 0; for (let i = 0; i < REP_RANKS.length; i++) if (story.rep >= REP_RANKS[i][0]) k = i; return k; }
+const CONTACTS = {
+  vinnie: { name: 'Винни', role: 'автосервис «Винни Моторс»', col: '#ffa726', skin: '#e0ac69', hair: '#3b2a1a', shirt: '#6d4c41', cap: true, letter: 'В' },
+  rico:   { name: 'Рико', role: 'король уличных гонок', col: '#4fc3f7', skin: '#c68642', hair: '#111111', shirt: '#0277bd', cap: false, letter: 'Р' },
+  rosa:   { name: 'Мама Роза', role: 'глава банды «Розы»', col: '#f06292', skin: '#8d5524', hair: '#2b1b14', shirt: '#ad1457', cap: false, letter: 'М' },
+  me:     { name: 'Ты', role: '', col: '#ce93d8', skin: '#f1c27d', hair: '#f1c40f', shirt: '#8e44ad', cap: true },
+};
+const CAR_NAMES = { sport: 'спорткар', sedan: 'седан', van: 'фургон', taxi: 'такси' };
+const STORY = [
+  { giver: 'vinnie', type: 'steal', title: 'Первая тачка', reward: 1200, rep: 120,
+    o: { carType: 'sport', color: '#d50000', colorName: 'красный', minHp: 0.4 },
+    intro: [['vinnie', 'Так-так, новенький... Говорят, ты ищешь работу и не задаёшь вопросов.'], ['me', 'Деньги нужны. Много.'], ['vinnie', 'Тогда начнём с простого. Есть клиент — хочет красный спорткар. На ' + 'восточных улицах один такой стоит без присмотра.'], ['vinnie', 'Пригони его в мой гараж. Поцарапаешь — вычту из твоей доли.']],
+    outro: [['vinnie', 'Неплохо, неплохо. Ворота закрылись — копы этот номер больше не увидят.'], ['vinnie', 'Заходи ещё. И держи телефон включённым — я звоню, когда есть работа.']] },
+  { giver: 'vinnie', type: 'deliver', title: 'Горячая посылка', reward: 1800, rep: 150,
+    o: { ambush: 'dragons', time: 1.0 },
+    intro: [['vinnie', 'Нужно забрать посылку и доставить её одному человеку. Быстро.'], ['me', 'Что внутри?'], ['vinnie', 'Меньше знаешь — дольше живёшь. Говорят, «Драконы» охотятся за ней. Не тормози.']],
+    outro: [['vinnie', '«Драконы» устроили засаду? Ха! Значит, посылка того стоила.'], ['vinnie', 'Кстати, тобой интересовался Рико — местный гонщик. Загляни к нему.']] },
+  { giver: 'rico', type: 'race', title: 'Ночной заезд', reward: 2500, rep: 200,
+    o: { cps: 9, rivals: 2, skill: 0.9 },
+    intro: [['rico', 'Так это ты угнал «Фурию» у Винни из-под носа? Уважаю.'], ['rico', 'Посмотрим, как ты водишь. Гонка через весь район: держись чекпойнтов.'], ['rico', 'Придёшь первым — деньги твои. Бери тачку побыстрее.']],
+    outro: [['rico', 'Чёрт, да ты псих за рулём! Мне такие нравятся.'], ['rico', 'Мама Роза ищет людей. Скажи, что от меня.']] },
+  { giver: 'rosa', type: 'turf', title: 'Черепа на нашей улице', reward: 3000, rep: 260,
+    o: { gang: 'skulls', n: 6 },
+    intro: [['rosa', 'Рико говорит, ты надёжный. Посмотрим.'], ['rosa', '«Черепа» торгуют дрянью рядом с нашими домами. Их бригада засела в квартале на границе.'], ['rosa', 'Выбей их оттуда — и квартал станет нашим. Розы своих не забывают.']],
+    outro: [['rosa', 'Квартал наш. Мои девочки и парни теперь будут звать тебя братом.'], ['rosa', 'Но «Драконы» видели, что ты сделал. Будь осторожен.']] },
+  { giver: 'rosa', type: 'turf', title: 'Ответ Драконам', reward: 4500, rep: 320,
+    o: { gang: 'dragons', n: 8 },
+    intro: [['rosa', '«Драконы» сожгли наш магазин этой ночью. Ответим.'], ['rosa', 'Их боевики собрались у нашей северной границы. Восемь человек. Хорошо вооружены.'], ['me', 'Запасусь патронами.'], ['rosa', 'Возьми лучшее, что есть у Аммо. Я плачу.']],
+    outro: [['rosa', 'Ты сделал то, что мои люди не могли годами.'], ['rosa', 'Винни звонил. Говорит, у него есть план на большие деньги. Очень большие.']] },
+  { giver: 'vinnie', type: 'heist', title: 'Грязные деньги', reward: 25000, rep: 600,
+    o: { hold: 18 },
+    intro: [['vinnie', 'Центральный банк. В пятницу туда привозят наличку для всего даунтауна.'], ['vinnie', 'Заходишь, вскрываешь хранилище — нужно секунд двадцать. Сигнализация сработает сразу.'], ['rosa', 'Мои люди займут копов на соседних улицах. Но погоня будет жёсткой.'], ['vinnie', 'Ворвёшься ко мне в гараж — ворота закроются, и копы останутся с носом. Удачи, партнёр.']],
+    outro: [['vinnie', 'ХА-ХА! Ты посмотри на это! Мешки с деньгами!'], ['rosa', 'Город теперь знает твоё имя. Даунтаун твой, ' + 'партнёр.'], ['me', 'Это только начало.']] },
+];
+// подработки по телефону
+const SIDE_JOBS = {
+  vinnie: [{ type: 'steal', title: 'Угон на заказ' }, { type: 'deliver', title: 'Срочная доставка' }],
+  rico: [{ type: 'race', title: 'Уличная гонка' }],
+  rosa: [{ type: 'turf', title: 'Зачистка района' }, { type: 'deliver', title: 'Передача для Роз' }],
+};
+
+function loadStory() {
+  try { const s = JSON.parse(localStorage.getItem('ddm_story') || 'null'); if (s && typeof s.ch === 'number') story = { ch: clamp(s.ch, 0, STORY.length), rep: s.rep || 0, done: !!s.done }; } catch (e) { /* без сохранения */ }
+}
+function saveStory() { try { localStorage.setItem('ddm_story', JSON.stringify(story)); } catch (e) { /* ignore */ } }
+function contactPos(id) {
+  if (id === 'vinnie') return garage ? { x: garage.doorX + 64, y: garage.doorY + 22 } : { x: 400, y: 400 };
+  if (id === 'rico') { const b = blockRect(2, 3); return { x: b.x + BLOCK - 13, y: b.y + BLOCK / 2 }; }
+  const b = blockRect(6, 5); return { x: b.x + BLOCK / 2, y: b.y + 13 };
+}
+// куда приезжают машины к гаражу: проезжая часть перед воротами
+function garageDrop() { return garage ? { x: garage.doorX, y: garage.doorY + 50 } : { x: 400, y: 400 }; }
+
+// ---------- особые здания: гараж Винни и банк ----------
+function genSpecialV2(i, j, bx, by) {
+  if (i === 1 && j === 1) {
+    const g = { x: bx + 30, y: by + 44, w: BLOCK - 60, h: BLOCK - 44 - 70, color: '#3a3f47', details: [], garageB: true };
+    g.doorX = g.x + g.w / 2; g.doorY = g.y + g.h; g.door = 0; g.shut = 0;
+    buildings.push(g); garage = g;
+    addProp('lamp', g.doorX - 70, by + BLOCK - 10); addProp('lamp', g.doorX + 70, by + BLOCK - 10);
+    addProp('dumpster', g.x + g.w + 14, g.y + 40);
+    return true;
+  }
+  if (i === 4 && j === 5) {
+    const b = { x: bx + 26, y: by + 30, w: BLOCK - 52, h: BLOCK - 30 - 72, color: '#e8e2d0', details: [], bankB: true };
+    b.doorX = b.x + b.w / 2; b.doorY = b.y + b.h; b.door = 0;
+    buildings.push(b); bank = b;
+    addProp('lamp', b.doorX - 56, by + BLOCK - 10); addProp('lamp', b.doorX + 56, by + BLOCK - 10);
+    addProp('tree', b.x - 4, by + BLOCK - 30); addProp('tree', b.x + b.w + 4, by + BLOCK - 30);
+    return true;
+  }
+  return false;
+}
+function drawGarage(b) {
+  const near = player && Math.abs(player.x - (b.x + b.w / 2)) < b.w / 2 + 10 && Math.abs(player.y - (b.y + b.h / 2)) < b.h / 2 + 10;
+  ctx.globalAlpha = near ? 0.35 : 1;
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(b.x + 8, b.y + 10, b.w, b.h);
+  ctx.fillStyle = b.color; ctx.fillRect(b.x, b.y, b.w, b.h);
+  // профнастил
+  ctx.fillStyle = 'rgba(255,255,255,0.05)';
+  for (let y = b.y + 4; y < b.y + b.h - 30; y += 9) ctx.fillRect(b.x + 4, y, b.w - 8, 4);
+  ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(b.x + b.w - 8, b.y, 8, b.h);
+  // вывеска
+  const cx = b.x + b.w / 2, cy = b.y + 36;
+  ctx.fillStyle = '#151515'; rr(ctx, cx - 70, cy - 18, 140, 36, 6); ctx.fill();
+  ctx.strokeStyle = '#ffa726'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#ffa726'; ctx.font = '900 15px Arial Black, Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('VINNIE', cx, cy - 6); ctx.font = 'bold 10px Arial'; ctx.fillStyle = '#ffe0b2'; ctx.fillText('MOTORS • ПОКРАСКА', cx, cy + 9);
+  // гаечный ключ
+  ctx.save(); ctx.translate(cx, b.y + b.h * 0.55); ctx.rotate(-0.6); ctx.fillStyle = '#90a4ae';
+  ctx.fillRect(-22, -3, 44, 6); ctx.beginPath(); ctx.arc(-24, 0, 7, 0, TAU); ctx.fill(); ctx.fillStyle = b.color; ctx.fillRect(-31, -2.5, 8, 5); ctx.restore();
+  // ворота с полосами (открываются, когда игрок заезжает)
+  const gw = 92, gx = b.doorX - gw / 2, gy = b.y + b.h - 12, open = clamp(b.door, 0, 1);
+  ctx.fillStyle = '#1c1c1c'; ctx.fillRect(gx, gy, gw, 12);
+  ctx.fillStyle = '#78909c'; ctx.fillRect(gx, gy, gw, 12 * (1 - open));
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; for (let k = 0; k < 3; k++) ctx.fillRect(gx, gy + 2 + k * 3.5, gw, 1);
+  for (let k = 0; k < 10; k++) { ctx.fillStyle = k % 2 ? '#111' : '#ffb300'; ctx.fillRect(gx + k * gw / 10, gy + 12, gw / 10, 4); }
+  ctx.textBaseline = 'alphabetic';
+  ctx.globalAlpha = 1;
+}
+function drawBank(b) {
+  const near = player && Math.abs(player.x - (b.x + b.w / 2)) < b.w / 2 + 10 && Math.abs(player.y - (b.y + b.h / 2)) < b.h / 2 + 10;
+  ctx.globalAlpha = near ? 0.35 : 1;
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(b.x + 9, b.y + 11, b.w, b.h);
+  ctx.fillStyle = b.color; ctx.fillRect(b.x, b.y, b.w, b.h);
+  // ступенчатая крыша-фронтон
+  ctx.fillStyle = '#d7cfb8'; ctx.fillRect(b.x + 12, b.y + 12, b.w - 24, b.h - 40);
+  ctx.fillStyle = '#c9c0a6'; ctx.fillRect(b.x + 26, b.y + 24, b.w - 52, b.h - 64);
+  // колонны вдоль фасада
+  for (let k = 0; k < 6; k++) { const x = b.x + 18 + k * (b.w - 36) / 5; ctx.fillStyle = '#f5f1e6'; ctx.beginPath(); ctx.arc(x, b.y + b.h - 14, 5, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.beginPath(); ctx.arc(x + 1.5, b.y + b.h - 13, 2.5, 0, TAU); ctx.fill(); }
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2 - 10;
+  ctx.fillStyle = '#263238'; rr(ctx, cx - 56, cy - 16, 112, 32, 6); ctx.fill();
+  ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#ffd54f'; ctx.font = '900 16px Arial Black, Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('$ БАНК $', cx, cy + 1);
+  ctx.textBaseline = 'alphabetic';
+  drawDoors(b, b.y + b.h - 6);
+  // сигнализация во время ограбления
+  if (mission && mission.type === 'heist' && mission.stage >= 1 && Math.floor(time * 4) % 2) {
+    ctx.fillStyle = 'rgba(255,40,40,0.35)'; ctx.fillRect(b.x, b.y, b.w, b.h);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- телефон и диалоги ----------
+function startDialog(lines, onDone) {
+  dialog = { lines, i: 0, t: 0, onDone };
+  gameState = 'dialog';
+  mouse.down = false;
+}
+function advanceDialog() {
+  if (!dialog) return;
+  const L = dialog.lines[dialog.i];
+  if (dialog.t * 45 < L[1].length) { dialog.t = 99; return; }     // сначала дописываем текст
+  dialog.i++; dialog.t = 0; Snd.click();
+  if (dialog.i >= dialog.lines.length) {
+    const f = dialog.onDone; dialog = null; gameState = 'playing';
+    if (f) f();
+  }
+}
+function phoneRing(from) {
+  if (phone.ring || mission) return;
+  const id = from || (story.ch >= 4 ? choice(['vinnie', 'rico', 'rosa']) : story.ch >= 3 ? choice(['vinnie', 'rico']) : 'vinnie');
+  const job = choice(SIDE_JOBS[id].filter(j => j.type !== 'turf' || story.ch >= 4));
+  phone.ring = { from: id, job, t: 14 };
+  Snd.phone();
+}
+function answerPhone(yes) {
+  const R = phone.ring; if (!R) return;
+  phone.ring = null; phone.cd = rand(60, 110);
+  if (!yes) { Snd.click(); toast('Звонок сброшен'); return; }
+  const C = CONTACTS[R.from];
+  const pitch = {
+    steal: 'Есть заказ на тачку. Пригони — заплачу хорошо.', deliver: 'Нужно быстро перевезти пакет. Справишься?',
+    race: 'Ребята собираются на заезд. Ставки высокие — подъезжай.', turf: 'Чужая бригада опять лезет на нашу землю. Разберись.',
+  }[R.job.type];
+  startDialog([[R.from, pitch]], () => startMission({ giver: R.from, type: R.job.type, title: R.job.title, side: true }));
+  void C;
+}
+function updatePhone(dt) {
+  if (phone.ring) {
+    phone.ring.t -= dt;
+    if (Math.floor(phone.ring.t * 1.25) !== Math.floor((phone.ring.t + dt) * 1.25)) Snd.phone();
+    if (phone.ring.t <= 0) { phone.ring = null; phone.cd = rand(50, 90); }
+    return;
+  }
+  if (mission || wanted > 0 || story.ch < 1) return;
+  phone.cd -= dt;
+  if (phone.cd <= 0) phoneRing();
+}
+
+// ---------- запуск, завершение, провал ----------
+function farRoadPoint(fx, fy, minD, maxD) {
+  // точка на проезжей части (у обочины), подальше от перекрёстков
+  for (let t = 0; t < 40; t++) {
+    const vert = Math.random() < 0.5, idx = randi(1, CELLS - 1), along = rand(90, WORLD - 90);
+    const m = along % PITCH; if (m < 100 || m > PITCH - 100) continue;
+    const side = Math.random() < 0.5 ? -1 : 1, off = (ROAD / 2 - 16) * side;
+    const x = vert ? idx * PITCH + off : along, y = vert ? along : idx * PITCH + off;
+    const d = Math.hypot(x - fx, y - fy);
+    if (d < minD || d > maxD) continue;
+    if (cars.some(c => dist2(c.x, c.y, x, y) < 60 * 60)) continue;
+    const ang = vert ? (side > 0 ? Math.PI / 2 : -Math.PI / 2) : (side > 0 ? Math.PI : 0);
+    return { x, y, ang, vert };
+  }
+  return { x: fx + 400, y: Math.round(fy / PITCH) * PITCH + 44, ang: 0, vert: false };
+}
+function sidewalkPoint(fx, fy, minD, maxD) {
+  for (let t = 0; t < 40; t++) {
+    const i = randi(0, CELLS - 1), j = randi(0, CELLS - 1);
+    if (isSpecialCell(i, j)) continue;
+    const b = blockRect(i, j), cxx = b.x + BLOCK / 2, cyy = b.y + BLOCK / 2;
+    const d = Math.hypot(cxx - fx, cyy - fy); if (d < minD || d > maxD) continue;
+    const s = randi(0, 3), J = rand(-80, 80);
+    const p = s === 0 ? { x: cxx + J, y: b.y + 13 } : s === 1 ? { x: cxx + J, y: b.y + BLOCK - 13 } : s === 2 ? { x: b.x + 13, y: cyy + J } : { x: b.x + BLOCK - 13, y: cyy + J };
+    if (buildings.some(B => p.x > B.x - 8 && p.x < B.x + B.w + 8 && p.y > B.y - 8 && p.y < B.y + B.h + 8)) continue;
+    return p;
+  }
+  return { x: fx + 300, y: fy };
+}
+function startMission(def) {
+  const rk = repRank();
+  const m = {
+    type: def.type, title: def.title, giver: def.giver, side: !!def.side, story: def.story, o: Object.assign({}, def.o || {}),
+    reward: def.reward || 0, rep: def.rep || 0, stage: 0, t: 0, timer: 0, obj: '', target: null, hostile: [], crew: [], cars: [], data: {},
+  };
+  if (m.side) {
+    const base = { steal: 900, deliver: 700, race: 1400, turf: 1600 }[m.type];
+    m.reward = Math.round(base * (1 + rk * 0.3) * rand(0.9, 1.25) / 50) * 50;
+    m.rep = { steal: 40, deliver: 30, race: 55, turf: 60 }[m.type];
+    if (m.type === 'steal') { const t = choice(['sport', 'sport', 'sedan', 'van', 'taxi']); m.o = { carType: t, color: choice(['#d50000', '#ffd600', '#00c853', '#2962ff', '#212121', '#ff6d00']), minHp: 0.35 }; m.o.colorName = { '#d50000': 'красный', '#ffd600': 'жёлтый', '#00c853': 'зелёный', '#2962ff': 'синий', '#212121': 'чёрный', '#ff6d00': 'оранжевый' }[m.o.color]; }
+    if (m.type === 'deliver') m.o = { ambush: Math.random() < 0.35 ? choice(['skulls', 'dragons']) : null, time: rand(0.85, 1.05), fragile: Math.random() < 0.35 };
+    if (m.type === 'race') m.o = { cps: randi(7, 10), rivals: randi(2, 3), skill: clamp(0.84 + rk * 0.025, 0.84, 0.97) };
+    if (m.type === 'turf') m.o = { gang: Math.random() < 0.5 ? 'skulls' : 'dragons', n: randi(5, 7) };
+  }
+  mission = m;
+  MT[m.type].start(m);
+  Snd.missionStart();
+  mBanner = { text: m.title.toUpperCase(), sub: CONTACTS[m.giver].name + ' • ' + m.obj, col: CONTACTS[m.giver].col, t: 0, dur: 3.2 };
+}
+function cleanupMission(m) {
+  for (const c of m.cars) {
+    if (c.ai === 'racer') { c.ai = null; c.stopping = true; }
+    c.missionCar = false;
+  }
+  for (const p of m.crew) p.missionCrew = false;
+  if (garage) garage.doorOpen = false;
+}
+function completeMission(m, extra) {
+  let pay = m.reward;
+  if (extra && extra.payK) pay = Math.round(pay * extra.payK / 10) * 10;
+  money += pay; stats.earned += pay; story.rep += m.rep;
+  cleanupMission(m); mission = null; markerLock = true;
+  phone.cd = rand(35, 70);
+  addFloater(player.x, player.y - 30, '+$' + pay, '#7CFC00');
+  mBanner = { text: 'МИССИЯ ВЫПОЛНЕНА', sub: '+$' + pay.toLocaleString('ru-RU') + '   •   +' + m.rep + ' репутации' + (extra && extra.note ? '   •   ' + extra.note : ''), col: '#ffd54f', t: 0, dur: 4, pass: true };
+  Snd.missionPass();
+  checkMilestones();
+  const rk = repRank();
+  if (m.story) {
+    const def = STORY[story.ch];
+    story.ch++;
+    if (story.ch >= STORY.length) story.done = true;
+    saveStory();
+    setTimeout(() => {
+      if (gameState !== 'playing') return;
+      const lines = def.outro.slice();
+      if (story.done) lines.push(['me', 'Конец истории «Грязные деньги». Город твой — гуляй, хулигань, бери подработки по телефону (J).']);
+      startDialog(lines);
+    }, 1600);
+  } else saveStory();
+  if (repRank() > rk || (m.story && rk !== repRank())) setTimeout(() => toast('Новый ранг: ' + REP_RANKS[repRank()][1] + '! Оплата подработок выросла'), 4300);
+}
+function failMission(m, reason) {
+  cleanupMission(m); mission = null; markerLock = true;
+  story.rep = Math.max(0, story.rep - 10); saveStory();
+  phone.cd = rand(45, 80);
+  mBanner = { text: 'МИССИЯ ПРОВАЛЕНА', sub: reason, col: '#ff5252', t: 0, dur: 3.6, fail: true };
+  Snd.missionFail();
+}
+function inMarker(x, y, r, needCar, maxSpeed) {
+  if (needCar && (player.state !== 'driving' || !player.car)) return false;
+  if (player.anim) return false;
+  const P = player.state === 'driving' && player.car ? player.car : player;
+  if (maxSpeed !== undefined && player.state === 'driving' && player.car && Math.hypot(P.vx, P.vy) > maxSpeed) return false;
+  return dist2(P.x, P.y, x, y) < r * r;
+}
+// пешком или на машине — забрал ли игрок что-то в точке
+function atPoint(pt, r) { return inMarker(pt.x, pt.y, r || 32, false, 230); }
+
+// ---------- типы миссий ----------
+const MT = {
+  deliver: {
+    start(m) {
+      m.data.pick = sidewalkPoint(player.x, player.y, 350, 900);
+      m.target = { x: m.data.pick.x, y: m.data.pick.y, r: 30, col: '#ffd54f', icon: 'box' };
+      m.obj = 'Забери посылку';
+    },
+    update(m, dt) {
+      const D = m.data;
+      if (m.stage === 0 && atPoint(D.pick)) {
+        m.stage = 1; Snd.checkpoint();
+        D.drop = sidewalkPoint(D.pick.x, D.pick.y, 900, 1700);
+        const dd = Math.hypot(D.drop.x - D.pick.x, D.drop.y - D.pick.y);
+        m.timer = Math.round(clamp(dd / 150 + 18, 30, 80) * (m.o.time || 1));
+        m.target = { x: D.drop.x, y: D.drop.y, r: 30, col: '#ffd54f', icon: 'flag' };
+        m.obj = m.o.fragile ? 'Доставь хрупкий груз — не бейся!' : 'Доставь посылку';
+        D.carHp = player.car ? player.car.hp : null;
+        toast(m.o.fragile ? 'Груз хрупкий: аварии разобьют его' : 'Посылка у тебя — время пошло!');
+        return;
+      }
+      if (m.stage === 1) {
+        m.timer -= dt;
+        if (m.timer <= 0) return failMission(m, 'Не успел вовремя');
+        if (m.o.fragile && player.car) {
+          if (D.carHp === null || D.carCar !== player.car) { D.carHp = player.car.hp; D.carCar = player.car; }
+          if (D.carHp - player.car.hp > 26) return failMission(m, 'Груз разбит');
+          D.carHp = Math.max(player.car.hp, D.carHp - 0.0001);
+        }
+        if (m.o.ambush && !D.ambushed && Math.hypot(player.x - D.drop.x, player.y - D.drop.y) < 650) {
+          D.ambushed = true;
+          const c = cellOf(D.drop.x, D.drop.y);
+          m.hostile.push(m.o.ambush);
+          m.crew = spawnCrew(c.i, c.j, m.o.ambush, 3, player);
+          for (const p of m.crew) { p.missionCrew = true; p.gw = choice(['uzi', 'pistol']); p.aggro = 60; }
+          toast('Засада! ' + GANGS[m.o.ambush].name + ' ждут тебя у точки!');
+        }
+        if (atPoint(D.drop, 34)) return completeMission(m, { note: m.timer > 15 ? 'быстрая доставка' : null, payK: m.timer > 15 ? 1.15 : 1 });
+      }
+    },
+  },
+  steal: {
+    start(m) {
+      const p = farRoadPoint(player.x, player.y, 650, 1300);
+      const c = makeCar(p.x, p.y, p.ang, m.o.carType, m.o.color);
+      c.missionCar = true; cars.push(c); m.cars.push(c); m.data.car = c;
+      m.target = { car: c, r: 34, col: m.o.color === '#212121' ? '#b0bec5' : m.o.color, icon: 'car' };
+      m.obj = 'Угони ' + m.o.colorName + ' ' + (CAR_NAMES[m.o.carType] || 'автомобиль');
+    },
+    update(m, dt) {
+      const c = m.data.car;
+      if (c.wrecked) return failMission(m, 'Машина уничтожена');
+      if (c.remove || !cars.includes(c)) return failMission(m, 'Машина пропала');
+      if (player.car === c && player.state === 'driving') {
+        if (m.stage === 0) {
+          m.stage = 1;
+          if (Math.random() < 0.6 || m.story) { addCrime(1); toast('Сработала сигнализация!'); Snd.alarm(); }
+        }
+        const g = garageDrop();
+        m.target = { x: g.x, y: g.y, r: 46, col: '#ffa726', icon: 'garage' };
+        m.obj = 'Пригони машину в «Винни Моторс»' + (c.hp < c.maxHp * 0.6 ? ' — она сильно побита!' : '');
+        if (garage) garage.doorOpen = Math.hypot(c.x - g.x, c.y - g.y) < 260;
+        if (inMarker(g.x, g.y, 46, true, 90)) {
+          const k = clamp(c.hp / c.maxHp, 0, 1);
+          if (k < m.o.minHp) return failMission(m, 'Клиенту не нужен металлолом');
+          garageTakeCar(c);
+          return completeMission(m, { payK: 0.5 + 0.6 * k, note: 'состояние ' + Math.round(k * 100) + '%' });
+        }
+      } else if (m.stage === 1) {
+        m.target = { car: c, r: 34, col: m.target.col, icon: 'car' };
+        m.obj = 'Вернись в машину';
+      }
+    },
+  },
+  race: {
+    start(m) {
+      const s = { x: contactPos('rico').x + 60, y: contactPos('rico').y };
+      if (m.giver !== 'rico' || m.side) {
+        // подработка — старт на ближайшем перекрёстке
+        s.x = clamp(Math.round(player.x / PITCH), 1, CELLS - 1) * PITCH; s.y = clamp(Math.round(player.y / PITCH), 1, CELLS - 1) * PITCH;
+      } else { s.x = Math.round(s.x / PITCH) * PITCH; s.y = Math.round(s.y / PITCH) * PITCH; }
+      m.data.start = s;
+      m.target = { x: s.x, y: s.y, r: 60, col: '#4fc3f7', icon: 'flag' };
+      m.obj = 'Подъезжай на машине к старту';
+    },
+    update(m, dt) {
+      const D = m.data;
+      if (m.stage === 0) {
+        if (player.state === 'foot') m.obj = 'Найди машину и подъезжай к старту';
+        else m.obj = 'Подъезжай на машине к старту';
+        if (inMarker(D.start.x, D.start.y, 70, true, 120)) beginRace(m);
+        return;
+      }
+      if (m.stage === 1) {
+        // отсчёт: все стоят
+        m.t += dt;
+        for (const c of [player.car, ...m.cars]) if (c) { c.vx *= 0.8; c.vy *= 0.8; }
+        const n = 3 - Math.floor(m.t);
+        if (n !== D.lastN) { D.lastN = n; if (n > 0) Snd.countdown(false); }
+        if (m.t >= 3) { m.stage = 2; m.t = 0; Snd.countdown(true); mBanner = { text: 'ВПЕРЁД!', sub: '', col: '#69f0ae', t: 0, dur: 1.2 }; }
+        return;
+      }
+      m.t += dt; m.timer -= dt;
+      const cps = D.cps, k = D.k;
+      if (player.state !== 'driving') { D.outT = (D.outT || 0) + dt; if (D.outT > 12) return failMission(m, 'Ты бросил гонку'); } else D.outT = 0;
+      if (m.timer <= 0) return failMission(m, 'Время вышло');
+      const P = player.car && player.state === 'driving' ? player.car : player;
+      if (dist2(P.x, P.y, cps[k].x, cps[k].y) < 80 * 80) {
+        D.k++; Snd.checkpoint();
+        if (D.k >= cps.length) {
+          const place = 1 + m.cars.filter(c => c.racer && c.racer.done).length;
+          if (place === 1) return completeMission(m, { note: 'время ' + m.t.toFixed(1) + ' с' });
+          return failMission(m, 'Ты пришёл ' + place + '-м');
+        }
+      }
+      const kk = Math.min(D.k, cps.length - 1);
+      m.target = { x: cps[kk].x, y: cps[kk].y, r: 70, col: kk === cps.length - 1 ? '#ffffff' : '#4fc3f7', icon: kk === cps.length - 1 ? 'finish' : 'cp', num: kk + 1, next: cps[kk + 1] };
+      // место в гонке
+      let ahead = 0;
+      for (const c of m.cars) if (c.racer && (c.racer.done || c.racer.k > D.k || (c.racer.k === D.k && dist2(c.x, c.y, cps[kk].x, cps[kk].y) < dist2(P.x, P.y, cps[kk].x, cps[kk].y)))) ahead++;
+      D.place = ahead + 1;
+      m.obj = 'Чекпойнт ' + Math.min(D.k + 1, cps.length) + '/' + cps.length + '  •  место ' + D.place + '/' + (m.cars.length + 1);
+    },
+  },
+  turf: {
+    start(m) {
+      const g = m.o.gang;
+      // квартал банды поближе к игроку (сюжет — граничащий с Розами)
+      let best = null, bd = 1e12;
+      for (let i = 0; i < CELLS; i++) for (let j = 0; j < CELLS; j++) {
+        if (turf[i][j] !== g || isSpecialCell(i, j)) continue;
+        let w = dist2(i * PITCH + 180, j * PITCH + 180, player.x, player.y);
+        if (m.story) { let adj = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (turf[i + a] && turf[i + a][j + b] === 'roses') adj = true; if (adj) w *= 0.2; }
+        if (w < bd) { bd = w; best = { i, j }; }
+      }
+      if (!best) { const b = cellOf(player.x, player.y); best = b; }
+      m.data.cell = best;
+      const r = blockRect(best.i, best.j);
+      m.data.center = { x: r.x + BLOCK / 2, y: r.y + BLOCK / 2 };
+      const sp = sidewalkOf(best.i, best.j, player.x, player.y, 0);
+      m.target = { x: sp.x, y: sp.y, r: 40, col: GANGS[g].col, icon: 'skull' };
+      m.obj = 'Езжай в квартал ' + GANGS[g].gen;
+      if (gangWar) endWar();
+    },
+    update(m, dt) {
+      const D = m.data, g = m.o.gang;
+      const dc = Math.hypot(player.x - D.center.x, player.y - D.center.y);
+      if (m.stage === 0) {
+        if (dc < 620) {
+          m.stage = 1; m.hostile.push(g);
+          const n1 = Math.ceil(m.o.n / 2), n2 = m.o.n - n1;
+          m.crew = spawnCrew(D.cell.i, D.cell.j, g, n1, player).concat(spawnCrew(D.cell.i, D.cell.j, g, n2, { x: 2 * D.center.x - player.x, y: 2 * D.center.y - player.y }));
+          for (const p of m.crew) { p.missionCrew = true; if (Math.random() < 0.35) p.gw = choice(['uzi', 'ak', 'sawnoff']); }
+          // союзники из Роз
+          if (story.ch >= 3 && turf.some(col => col.includes('roses'))) {
+            const al = spawnCrew(cellOf(player.x, player.y).i, cellOf(player.x, player.y).j, 'roses', 2, player);
+            for (const p of al) { p.warPt = { x: D.center.x + rand(-60, 60), y: D.center.y + rand(-60, 60) }; p.home = p.warPt; }
+          }
+          toast(GANGS[g].name + ' заметили тебя!');
+        }
+        return;
+      }
+      const left = m.crew.filter(p => peds.includes(p) && p.state !== 'downed').length;
+      m.obj = 'Выбей бойцов ' + GANGS[g].gen + ': осталось ' + left;
+      const alive = m.crew.filter(p => peds.includes(p) && p.state !== 'downed');
+      const near = alive.length ? alive.reduce((a, b) => dist2(a.x, a.y, player.x, player.y) < dist2(b.x, b.y, player.x, player.y) ? a : b) : null;
+      m.target = near ? { x: near.x, y: near.y, r: 0, col: GANGS[g].col, icon: 'skull', enemy: true } : null;
+      if (dc > 1150) return failMission(m, 'Ты покинул район');
+      if (left === 0) {
+        captureTurf(D.cell, 'roses', true);
+        GANGS[g].hate = 1.4;
+        return completeMission(m, { note: 'квартал перешёл к Розам' });
+      }
+    },
+  },
+  heist: {
+    start(m) {
+      m.target = { x: bank.doorX, y: bank.doorY + 22, r: 26, col: '#ffd54f', icon: 'cash' };
+      m.obj = 'Войди в банк';
+    },
+    update(m, dt) {
+      const D = m.data, door = { x: bank.doorX, y: bank.doorY + 22 };
+      if (m.stage === 0) {
+        if (player.state === 'foot' && atPoint(door, 26)) {
+          m.stage = 1; D.prog = 0; Snd.alarm();
+          wanted = Math.max(wanted, 2); crimeCd = 8; toast('Тревога! Хранилище вскрывается...');
+          for (const p of peds) if (!p.cop && !p.gang && dist2(p.x, p.y, door.x, door.y) < 300 * 300) pedFlee(p, door.x, door.y);
+        } else if (player.state !== 'foot' && Math.hypot(player.x - door.x, player.y - door.y) < 120) m.obj = 'Выйди из машины и войди в банк';
+        else m.obj = 'Войди в банк';
+        return;
+      }
+      if (m.stage === 1) {
+        const inside = player.state === 'foot' && dist2(player.x, player.y, door.x, door.y) < 75 * 75;
+        if (inside) D.prog += dt / m.o.hold;
+        D.alarmT = (D.alarmT || 0) - dt; if (D.alarmT <= 0) { D.alarmT = 1.1; Snd.alarm(); }
+        if (D.prog > 0.45 && wanted < 3) { wanted = 3; crimeCd = 8; toast('Уровень розыска повышен!'); }
+        m.obj = inside ? 'Вскрываем хранилище... ' + Math.round(D.prog * 100) + '%' : 'Вернись к хранилищу!';
+        m.target = { x: door.x, y: door.y, r: 75, col: '#ffd54f', icon: 'cash', prog: D.prog };
+        if (D.prog >= 1) {
+          m.stage = 2; wanted = 4; crimeCd = 10;
+          for (let k = 0; k < 14; k++) spawnParticles(door.x + rand(-20, 20), door.y, 1, { type: 'debris', color: '#7CFC00', spMin: 40, spMax: 200, lifeMin: 0.6, lifeMax: 1.2, sMin: 3, sMax: 6, grav: 260 });
+          Snd.coin(); toast('Деньги у тебя! Беги к гаражу Винни!');
+          player.bag = true;
+        }
+        return;
+      }
+      const g = garageDrop();
+      m.obj = 'Уйди от погони и ворвись в гараж Винни';
+      m.target = { x: g.x, y: g.y, r: 50, col: '#ffa726', icon: 'garage' };
+      if (garage) garage.doorOpen = Math.hypot(player.x - g.x, player.y - g.y) < 300;
+      if (inMarker(g.x, g.y, 50, false, 200)) {
+        if (player.car) garageTakeCar(player.car); else { wanted = 0; }
+        player.bag = false;
+        return completeMission(m, { note: 'копы остались с носом' });
+      }
+    },
+  },
+};
+// машина заезжает в гараж: ворота закрываются, игрок выходит, копы теряют след
+function garageTakeCar(c) {
+  c.driver = null; c.remove = true; c.missionCar = false;
+  player.car = null; player.state = 'foot'; player.anim = null;
+  player.x = garage.doorX - 70; player.y = garage.doorY + 22; player.vx = 0; player.vy = 0;
+  player.angle = Math.PI / 2; player.moveAng = player.angle;
+  wanted = 0; crimeCd = 0; decayT = 0; bustedMeter = 0;
+  for (const cc of cars) if (cc.ai === 'cop' && cc.cop) cc.cop.mode = 'leave';
+  garage.door = 1; garage.doorOpen = false;
+  Snd.garage();
+}
+function beginRace(m) {
+  const D = m.data, pc = player.car;
+  // маршрут — случайная прогулка по перекрёсткам без разворотов и повторов
+  let ci = clamp(Math.round(D.start.x / PITCH), 1, CELLS - 1), cj = clamp(Math.round(D.start.y / PITCH), 1, CELLS - 1);
+  const cps = [], seen = new Set([ci + ',' + cj]);
+  let dir = null;
+  for (let n = 0; n < m.o.cps; n++) {
+    const opts = [];
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (dir && di === -dir[0] && dj === -dir[1]) continue;
+      // по 1–3 квартала по прямой
+      const L = randi(1, 2), ni = ci + di * L, nj = cj + dj * L;
+      if (ni < 1 || nj < 1 || ni > CELLS - 1 || nj > CELLS - 1 || seen.has(ni + ',' + nj)) continue;
+      opts.push([di, dj, ni, nj]);
+    }
+    if (!opts.length) break;
+    // чаще продолжаем прямо — скорость!
+    const st = dir && opts.find(o => o[0] === dir[0] && o[1] === dir[1]);
+    const o = st && Math.random() < 0.45 ? st : choice(opts);
+    for (let s = 1; s <= Math.abs(o[2] - ci) + Math.abs(o[3] - cj); s++) seen.add((ci + o[0] * s) + ',' + (cj + o[1] * s));
+    ci = o[2]; cj = o[3]; dir = [o[0], o[1]];
+    cps.push({ x: ci * PITCH, y: cj * PITCH });
+  }
+  D.cps = cps; D.k = 0;
+  // соперники рядом со стартом
+  const a0 = Math.atan2(cps[0].y - pc.y, cps[0].x - pc.x), ax = Math.cos(a0), ay = Math.sin(a0);
+  const slots = [[-60, 0], [0, -32], [-60, -32], [-110, 0]];
+  pc.angle = Math.round(a0 / (Math.PI / 2)) * (Math.PI / 2); pc.vx = pc.vy = 0;
+  for (let r = 0; r < m.o.rivals; r++) {
+    const [b, s] = slots[r], lx = -ay, ly = ax;
+    const x = pc.x + ax * b + lx * s * (r % 2 ? 1 : -1), y = pc.y + ay * b + ly * s * (r % 2 ? 1 : -1);
+    const c = makeCar(clamp(x, 30, WORLD - 30), clamp(y, 30, WORLD - 30), pc.angle, 'sport', choice(['#00e5ff', '#ff4081', '#76ff03', '#ffea00', '#e040fb']));
+    c.ai = 'racer'; c.occupant = randomLook(); c.missionCar = true;
+    c.racer = { k: 0, done: false, skill: m.o.skill * rand(0.95, 1.04), stuckT: 0, revT: 0 };
+    cars.push(c); m.cars.push(c);
+  }
+  m.stage = 1; m.t = 0; m.timer = 40 + cps.length * 13;
+  // мешающий трафик у старта убираем
+  cars = cars.filter(c => !(c.ai === 'traffic' && dist2(c.x, c.y, pc.x, pc.y) < 140 * 140));
+}
+function updateRacer(c, dt) {
+  const R = c.racer, m = mission;
+  if (!m || m.type !== 'race' || m.stage < 2) { updateCar(c, dt, { throttle: 0, brake: true, steer: 0, handbrake: false, noReverse: true }); return; }
+  const cps = m.data.cps;
+  if (R.done) { updateCar(c, dt, { throttle: 0, brake: true, steer: 0, handbrake: false, noReverse: true }); return; }
+  const cp = cps[R.k];
+  if (dist2(c.x, c.y, cp.x, cp.y) < 70 * 70) { R.k++; if (R.k >= cps.length) { R.done = true; return; } }
+  const tgt = cps[R.k], nav = copNav(c, tgt.x, tgt.y);
+  const tx = nav.x, ty = nav.y, dT = Math.hypot(tx - c.x, ty - c.y);
+  // резиновая лента: отставшие разгоняются, лидеры чуть притормаживают
+  const myK = m.data.k, lead = R.k - myK;
+  let want = CAR_TYPES.sport.max * R.skill * (lead > 1 ? 0.88 : lead < -1 ? 1.08 : 1) * (1 - weather.rainK * 0.12);
+  const nxt = cps[R.k + 1];
+  if (nxt && dT < 170) {
+    const turn = Math.abs(angDiff(Math.atan2(nxt.y - tgt.y, nxt.x - tgt.x), Math.atan2(tgt.y - c.y, tgt.x - c.x)));
+    if (turn > 0.6) want = Math.min(want, 230);
+  }
+  if (nav.turn && dT < 160) want = Math.min(want, 220);
+  const ad = angDiff(Math.atan2(ty - c.y, tx - c.x), c.angle);
+  let throttle = 1, brake = false, hb = false;
+  if (c.speed > want + 30) { brake = true; throttle = 0; } else if (c.speed > want - 15) throttle = 0.4;
+  if (Math.abs(ad) > 1.0 && c.speed > 200) hb = true;
+  if (R.revT > 0) { R.revT -= dt; updateCar(c, dt, { throttle: 0, brake: true, steer: -clamp(ad * 2.4, -1, 1), handbrake: false, noReverse: false }); return; }
+  updateCar(c, dt, { throttle, brake, steer: clamp(ad * 2.6, -1, 1), handbrake: hb, noReverse: true });
+  if (c.speed < 20 && throttle > 0.5) { R.stuckT += dt; if (R.stuckT > 1) { R.stuckT = 0; R.revT = 0.8; } } else R.stuckT = 0;
+}
+
+// ---------- основной апдейт миссий ----------
+function updateMissions(dt) {
+  if (mBanner) { mBanner.t += dt; if (mBanner.t > mBanner.dur) mBanner = null; }
+  if (garage) garage.door = clamp(garage.door + (garage.doorOpen ? dt * 2 : -dt * 1.2), 0, 1);
+  updatePhone(dt);
+  if (mission) { MT[mission.type].update(mission, dt); mission && (mission.t0 = (mission.t0 || 0) + dt); }
+  else if (story.ch < STORY.length) {
+    const def = STORY[story.ch], cp = contactPos(def.giver);
+    // после миссии маркер срабатывает, только если отойти и вернуться
+    if (markerLock) { if (Math.hypot(player.x - cp.x, player.y - cp.y) > 90) markerLock = false; }
+    else if (!player.anim && wanted === 0 && inMarker(cp.x, cp.y, 30, false, 80)) {
+      const C = CONTACTS[def.giver];
+      mBanner = null;
+      startDialog(def.intro, () => startMission(Object.assign({ story: true }, def)));
+      void C;
+    }
+  }
+  routeT -= dt;
+  if (routeT <= 0) { routeT = 0.4; routePts = computeRoute(); }
+}
+function missionTargetPos() {
+  if (mission) {
+    const T = mission.target; if (!T) return null;
+    if (T.car) return { x: T.car.x, y: T.car.y };
+    return { x: T.x, y: T.y };
+  }
+  if (story.ch < STORY.length) return contactPos(STORY[story.ch].giver);
+  return null;
+}
+// маршрут по дорогам до цели (как навигатор) — пунктир на асфальте
+function computeRoute() {
+  const T = missionTargetPos();
+  if (!T || gameState !== 'playing') return [];
+  const P = player.state === 'driving' && player.car ? player.car : player;
+  if (Math.hypot(T.x - P.x, T.y - P.y) < 200) return [];
+  const pts = [{ x: P.x, y: P.y }], s = { x: P.x, y: P.y };
+  for (let n = 0; n < 26; n++) {
+    const nv = copNav(s, T.x, T.y);
+    if (Math.hypot(nv.x - s.x, nv.y - s.y) < 2) break;
+    s.x = nv.x; s.y = nv.y; pts.push({ x: s.x, y: s.y });
+    if (nv.x === T.x && nv.y === T.y) break;
+  }
+  return pts;
+}
+// ---------- рисование: маркеры, маршрут, HUD, диалоги ----------
+function markerCol() { return mission && mission.target ? mission.target.col : story.ch < STORY.length ? CONTACTS[STORY[story.ch].giver].col : '#ffffff'; }
+function drawRoute() {
+  if (routePts.length < 2) return;
+  ctx.save();
+  ctx.strokeStyle = markerCol(); ctx.globalAlpha = 0.42; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.setLineDash([2, 16]); ctx.lineDashOffset = -time * 40;
+  ctx.beginPath(); ctx.moveTo(routePts[0].x, routePts[0].y);
+  for (const p of routePts) ctx.lineTo(p.x, p.y);
+  ctx.stroke(); ctx.restore();
+}
+function drawMarkerIcon(icon, x, y, s, col) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 2;
+  if (icon === 'box') { ctx.fillRect(-6, -5, 12, 10); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(-1, -5, 2, 10); }
+  else if (icon === 'flag' || icon === 'finish') {
+    ctx.fillRect(-5, -8, 1.8, 16);
+    if (icon === 'finish') { for (let a = 0; a < 3; a++) for (let b = 0; b < 2; b++) { ctx.fillStyle = (a + b) % 2 ? '#111' : '#fff'; ctx.fillRect(-3 + a * 3.5, -8 + b * 3.5, 3.5, 3.5); } }
+    else { ctx.beginPath(); ctx.moveTo(-3, -8); ctx.lineTo(8, -4.5); ctx.lineTo(-3, -1); ctx.closePath(); ctx.fill(); }
+  } else if (icon === 'car') { rr(ctx, -5, -8, 10, 16, 3); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(-3.5, -4, 7, 3); }
+  else if (icon === 'garage') { ctx.beginPath(); ctx.moveTo(-8, -1); ctx.lineTo(0, -8); ctx.lineTo(8, -1); ctx.closePath(); ctx.fill(); ctx.fillRect(-6, -1, 12, 8); ctx.fillStyle = 'rgba(0,0,0,0.45)'; for (let k = 0; k < 3; k++) ctx.fillRect(-4, 1 + k * 2, 8, 1); }
+  else if (icon === 'skull') { ctx.beginPath(); ctx.arc(0, -1.5, 6, 0, TAU); ctx.fill(); ctx.fillRect(-3.5, 2, 7, 4.5); ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(-2.3, -1.5, 1.7, 0, TAU); ctx.arc(2.3, -1.5, 1.7, 0, TAU); ctx.fill(); }
+  else if (icon === 'cash') { ctx.font = '900 16px Arial Black, Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('$', 0, 0.5); ctx.textBaseline = 'alphabetic'; }
+  else if (icon === 'cp') { ctx.beginPath(); ctx.arc(0, 0, 5, 0, TAU); ctx.fill(); }
+  else if (typeof icon === 'string') { ctx.font = '900 14px Arial Black, Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(icon, 0, 0.5); ctx.textBaseline = 'alphabetic'; }
+  ctx.restore();
+}
+function drawGroundMarker(x, y, r, col, icon, label) {
+  const pulse = 0.5 + Math.sin(time * 4) * 0.5;
+  ctx.save();
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, hexA(col, 0.05)); g.addColorStop(0.75, hexA(col, 0.22)); g.addColorStop(1, hexA(col, 0));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  ctx.strokeStyle = hexA(col, 0.55 + pulse * 0.45); ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(x, y, r * (0.82 + pulse * 0.12), 0, TAU); ctx.stroke();
+  // столб света: «парящая» иконка с тенью
+  const hy = y - 18 - Math.sin(time * 3) * 3;
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x + 3, y + 2, 9, 4, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(10,10,14,0.85)'; ctx.beginPath(); ctx.arc(x, hy, 13, 0, TAU); ctx.fill();
+  ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.stroke();
+  drawMarkerIcon(icon, x, hy, 1, col);
+  if (label) { ctx.font = 'bold 11px Arial'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(0,0,0,0.65)'; const w = ctx.measureText(label).width + 10; rr(ctx, x - w / 2, hy - 34, w, 16, 5); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.fillText(label, x, hy - 22); }
+  ctx.restore();
+}
+function hexA(hex, a) {
+  const h = hex.replace('#', ''), n = h.length === 3 ? h.split('').map(c => c + c).join('') : h;
+  return 'rgba(' + parseInt(n.slice(0, 2), 16) + ',' + parseInt(n.slice(2, 4), 16) + ',' + parseInt(n.slice(4, 6), 16) + ',' + a + ')';
+}
+function drawMissionWorld() {
+  if (gameState === 'menu') return;
+  drawRoute();
+  if (mission && mission.target) {
+    const T = mission.target;
+    if (T.car) {
+      const c = T.car, pulse = 0.5 + Math.sin(time * 5) * 0.5;
+      ctx.strokeStyle = hexA(T.col, 0.5 + pulse * 0.5); ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(c.x, c.y, 38 + pulse * 5, 0, TAU); ctx.stroke();
+      drawMarkerIcon('car', c.x, c.y - 46 - pulse * 3, 1.1, T.col);
+    } else if (T.enemy) {
+      ctx.save(); ctx.translate(T.x, T.y - 34 - Math.sin(time * 6) * 2); ctx.fillStyle = T.col;
+      ctx.beginPath(); ctx.moveTo(-6, -6); ctx.lineTo(6, -6); ctx.lineTo(0, 3); ctx.closePath(); ctx.fill(); ctx.restore();
+    } else {
+      drawGroundMarker(T.x, T.y, T.r, T.col, T.icon === 'cp' ? String(T.num) : T.icon);
+      if (T.next) { ctx.globalAlpha = 0.35; drawGroundMarker(T.next.x, T.next.y, 50, T.col, 'cp'); ctx.globalAlpha = 1; }
+    }
+    if (mission.type === 'race' && mission.stage >= 1) for (const c of mission.cars) if (!c.wrecked) {
+      ctx.fillStyle = '#ff5252'; ctx.beginPath(); ctx.moveTo(c.x - 5, c.y - 36); ctx.lineTo(c.x + 5, c.y - 36); ctx.lineTo(c.x, c.y - 28); ctx.closePath(); ctx.fill();
+    }
+  } else if (story.ch < STORY.length && gameState === 'playing') {
+    const def = STORY[story.ch], C = CONTACTS[def.giver], cp = contactPos(def.giver);
+    drawGroundMarker(cp.x, cp.y, 30, C.col, C.letter, C.name + ': «' + def.title + '»');
+  }
+}
+function missionLights(L) {
+  const T = missionTargetPos(); if (!T) return;
+  L.push({ x: T.x, y: T.y, r: 80, a: 0.75, col: hexA(markerCol(), 1).slice(5, -3), glow: 0.14 });
+}
+function missionMarks() {
+  const T = missionTargetPos(); if (!T) return [];
+  const icon = mission ? (mission.target && mission.target.icon === 'cp' ? String(mission.target.num) : mission.target ? mission.target.icon : 'flag') : CONTACTS[STORY[story.ch].giver].letter;
+  return [{ x: T.x, y: T.y, kind: 'mission', col: markerCol(), icon }];
+}
+function drawEdgeMission(m, px, py, a, cy) {
+  ctx.save(); ctx.rotate(a); ctx.fillStyle = m.col;
+  ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(13, -7); ctx.lineTo(13, 7); ctx.closePath(); ctx.fill(); ctx.restore();
+  ctx.fillStyle = 'rgba(10,10,12,0.85)'; ctx.beginPath(); ctx.arc(0, 0, 12, 0, TAU); ctx.fill();
+  ctx.strokeStyle = m.col; ctx.lineWidth = 2; ctx.stroke();
+  drawMarkerIcon(m.icon, 0, 0, 0.8, m.col);
+  const dm = Math.round(Math.hypot(m.x - player.x, m.y - player.y) / 10);
+  ctx.font = 'bold 10px Arial'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff';
+  ctx.fillText(dm + ' м', 0, py > cy ? -17 : 24);
+}
+function drawMissionHUD() {
+  // ранг/репутация под панелью денег
+  const rk = repRank(), nx = REP_RANKS[rk + 1];
+  ctx.fillStyle = 'rgba(0,0,0,0.45)'; rr(ctx, 10, 154, 190, 22, 8); ctx.fill();
+  ctx.font = 'bold 11px Arial'; ctx.textAlign = 'left'; ctx.fillStyle = '#ffd54f';
+  ctx.fillText('★ ' + REP_RANKS[rk][1], 18, 169);
+  ctx.textAlign = 'right'; ctx.fillStyle = '#cfd8dc'; ctx.fillText(story.rep + (nx ? ' / ' + nx[0] : '') + ' реп.', 192, 169);
+  if (nx) { ctx.fillStyle = 'rgba(255,213,79,0.5)'; ctx.fillRect(18, 172, 174 * clamp((story.rep - REP_RANKS[rk][0]) / (nx[0] - REP_RANKS[rk][0]), 0, 1), 2); }
+  ctx.textAlign = 'left';
+  drawClockHUD();
+  // задание
+  if (mission) {
+    const C = CONTACTS[mission.giver], y = combo.mult > 1 && combo.timer > 0 ? 62 : 14;
+    ctx.font = 'bold 15px Arial'; const ow = ctx.measureText(mission.obj).width;
+    const w = Math.max(240, ow + 40 + (mission.timer > 0 && mission.stage > 0 ? 70 : 0)), x = viewW / 2 - w / 2;
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; rr(ctx, x, y, w, 46, 10); ctx.fill();
+    ctx.fillStyle = C.col; ctx.fillRect(x, y + 8, 3, 30);
+    ctx.font = 'bold 10px Arial'; ctx.fillStyle = C.col; ctx.textAlign = 'left';
+    ctx.fillText((mission.side ? 'ПОДРАБОТКА' : 'СЮЖЕТ') + ' • ' + C.name.toUpperCase() + ' • «' + mission.title + '»', x + 14, y + 17);
+    ctx.font = 'bold 15px Arial'; ctx.fillStyle = '#ffffff'; ctx.fillText(mission.obj, x + 14, y + 36);
+    if (mission.timer > 0 && mission.stage > 0) {
+      const tl = Math.ceil(mission.timer), urgent = mission.timer < 10;
+      ctx.textAlign = 'right'; ctx.font = 'bold 20px Arial';
+      ctx.fillStyle = urgent && Math.floor(time * 4) % 2 ? '#ff5252' : '#ffffff';
+      ctx.fillText(Math.floor(tl / 60) + ':' + String(tl % 60).padStart(2, '0'), x + w - 12, y + 32);
+    }
+    if (mission.type === 'heist' && mission.stage === 1) {
+      ctx.fillStyle = 'rgba(255,255,255,0.2)'; rr(ctx, x + 14, y + 40, w - 28, 4, 2); ctx.fill();
+      ctx.fillStyle = '#ffd54f'; rr(ctx, x + 14, y + 40, (w - 28) * clamp(mission.data.prog, 0, 1), 4, 2); ctx.fill();
+    }
+    ctx.textAlign = 'left';
+    if (mission.type === 'race' && mission.stage === 1) {
+      const n = 3 - Math.floor(mission.t), k = mission.t % 1;
+      ctx.save(); ctx.translate(viewW / 2, viewH / 2 - 40); ctx.scale(1.6 - k * 0.6, 1.6 - k * 0.6); ctx.globalAlpha = 1 - k * 0.6;
+      ctx.font = '900 80px Arial Black, Arial'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText(String(n), 3, 3);
+      ctx.fillStyle = '#ffd54f'; ctx.fillText(String(n), 0, 0); ctx.restore();
+    }
+  }
+  // входящий звонок
+  if (phone.ring) {
+    const C = CONTACTS[phone.ring.from], w = 300, x = viewW - w - 14, y = 88;
+    const sh = Math.sin(time * 30) * (Math.floor(time * 2) % 2 ? 2 : 0);
+    ctx.fillStyle = 'rgba(0,0,0,0.7)'; rr(ctx, x, y, w, 58, 12); ctx.fill();
+    ctx.strokeStyle = C.col; ctx.lineWidth = 2; ctx.stroke();
+    ctx.save(); ctx.translate(x + 26 + sh, y + 29);
+    ctx.fillStyle = '#263238'; rr(ctx, -10, -17, 20, 34, 4); ctx.fill();
+    ctx.fillStyle = C.col; rr(ctx, -8, -13, 16, 24, 2); ctx.fill(); ctx.restore();
+    ctx.font = 'bold 13px Arial'; ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left';
+    ctx.fillText(C.name + ' звонит…', x + 48, y + 22);
+    ctx.font = '12px Arial'; ctx.fillStyle = '#cfd8dc'; ctx.fillText('«' + phone.ring.job.title + '»', x + 48, y + 38);
+    ctx.font = 'bold 11px Arial'; ctx.fillStyle = '#69f0ae'; ctx.fillText(isTouch ? 'тап — ответить' : 'Y — ответить', x + 48, y + 52);
+    ctx.fillStyle = '#ff8a80'; ctx.fillText(isTouch ? '' : 'N — сбросить', x + 140, y + 52);
+  }
+  drawDistrictHUD();
+  // баннер
+  if (mBanner) {
+    const B = mBanner, k = B.t / B.dur, a = clamp(B.t * 4, 0, 1) * clamp((B.dur - B.t) * 2, 0, 1);
+    const sc = B.pass || B.fail ? 1 + Math.max(0, 0.25 - B.t) * 2 : 1;
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(viewW / 2, viewH * 0.3); ctx.scale(sc, sc); ctx.textAlign = 'center';
+    if (B.pass || B.fail) { ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(-viewW, -46, viewW * 2, 88); }
+    ctx.font = 'italic 900 ' + (B.pass || B.fail ? 46 : 34) + 'px Arial Black, Arial';
+    ctx.fillStyle = 'rgba(0,0,0,0.7)'; ctx.fillText(B.text, 3, 3);
+    ctx.fillStyle = B.col; ctx.fillText(B.text, 0, 0);
+    if (B.sub) { ctx.font = 'bold 16px Arial'; ctx.fillStyle = '#ffffff'; ctx.fillText(B.sub, 0, 30); }
+    ctx.restore(); void k;
+  }
+}
+// окно диалога: кинематографичные полосы, портрет, печатающийся текст
+function drawPortrait(C, x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.fillStyle = C.shirt; ctx.beginPath(); ctx.ellipse(0, 26, 22, 14, 0, Math.PI, 0); ctx.fill(); ctx.fillRect(-22, 26, 44, 8);
+  ctx.fillStyle = C.skin; ctx.fillRect(-5, 6, 10, 10);
+  ctx.beginPath(); ctx.ellipse(0, -2, 13, 15, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = C.hair;
+  if (C.cap) { ctx.beginPath(); ctx.ellipse(0, -10, 14, 8, 0, Math.PI, 0); ctx.fill(); ctx.fillRect(-14, -11, 28, 3); ctx.fillRect(0, -11, 18, 3); }
+  else if (C === CONTACTS.rosa) { ctx.beginPath(); ctx.ellipse(0, -8, 15, 12, 0, Math.PI, 0); ctx.fill(); ctx.beginPath(); ctx.arc(0, -19, 6, 0, TAU); ctx.fill(); ctx.fillStyle = '#f06292'; ctx.beginPath(); ctx.arc(8, -15, 3.5, 0, TAU); ctx.fill(); }
+  else { ctx.beginPath(); ctx.ellipse(0, -9, 14, 9, 0, Math.PI, 0); ctx.fill(); }
+  ctx.fillStyle = '#1a1a1a'; ctx.beginPath(); ctx.arc(-5, -2, 1.6, 0, TAU); ctx.arc(5, -2, 1.6, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#1a1a1a'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(-4, 7); ctx.quadraticCurveTo(0, 9, 4, 7); ctx.stroke();
+  if (C === CONTACTS.vinnie) { ctx.fillStyle = C.hair; ctx.beginPath(); ctx.ellipse(0, 4.5, 6, 2, 0, 0, TAU); ctx.fill(); }   // усы
+  if (C === CONTACTS.rico) { ctx.fillStyle = '#111'; rr(ctx, -11, -5, 9, 5, 2); ctx.fill(); rr(ctx, 2, -5, 9, 5, 2); ctx.fill(); ctx.fillRect(-2, -4, 4, 1.4); }   // очки
+  ctx.restore();
+}
+function drawDialog() {
+  if (!dialog) return;
+  dialog.t += 1 / 60;
+  const L = dialog.lines[dialog.i], C = CONTACTS[L[0]], bar = Math.min(70, viewH * 0.1);
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, viewW, bar); ctx.fillRect(0, viewH - bar, viewW, bar);
+  const w = Math.min(760, viewW - 30), h = 118, x = viewW / 2 - w / 2, y = viewH - bar - h - 12;
+  ctx.fillStyle = 'rgba(12,14,20,0.92)'; rr(ctx, x, y, w, h, 14); ctx.fill();
+  ctx.strokeStyle = C.col; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = hexA(C.col, 0.2); ctx.beginPath(); ctx.arc(x + 62, y + h / 2, 44, 0, TAU); ctx.fill();
+  drawPortrait(C, x + 62, y + h / 2 + 2, 1.55);
+  ctx.textAlign = 'left'; ctx.font = 'bold 16px Arial'; ctx.fillStyle = C.col; ctx.fillText(C.name, x + 124, y + 28);
+  if (C.role) { ctx.font = '12px Arial'; ctx.fillStyle = '#90a4ae'; ctx.fillText(C.role, x + 124 + ctx.measureText(C.name).width * 1.3 + 10, y + 28); }
+  const shown = L[1].slice(0, Math.floor(dialog.t * 45));
+  ctx.font = '16px Arial'; ctx.fillStyle = '#ffffff';
+  const words = shown.split(' '), maxW = w - 140; let line = '', ly = y + 54;
+  for (const wd of words) { const t = line ? line + ' ' + wd : wd; if (ctx.measureText(t).width > maxW) { ctx.fillText(line, x + 124, ly); line = wd; ly += 21; } else line = t; }
+  ctx.fillText(line, x + 124, ly);
+  if (Math.floor(time * 2) % 2 || dialog.t * 45 < L[1].length) { ctx.font = 'bold 11px Arial'; ctx.fillStyle = '#90a4ae'; ctx.textAlign = 'right'; ctx.fillText((isTouch ? 'тап' : 'Enter / Space') + ' — дальше  ' + (dialog.i + 1) + '/' + dialog.lines.length, x + w - 14, y + h - 10); }
+  ctx.textAlign = 'left';
+}
+function initMissions() {
+  loadStory();
+  mission = null; dialog = null; mBanner = null; routePts = []; phone = { ring: null, t: 0, cd: 40 };
+}
+
+function requestJob() {
+  if (mission) { toast('Сначала закончи текущее задание'); return; }
+  if (phone.ring) return;
+  if (wanted > 0) { toast('С копами на хвосте никто не даст работу'); return; }
+  if (story.ch < 1) { toast('Сначала познакомься с Винни — маркер «В»'); return; }
+  phoneRing();
 }
 
 // ================= ЦИКЛ =================
@@ -4274,6 +5814,7 @@ function update(dt) {
     for (const p of peds) updatePed(p, dt);
     for (const c of cars) if (c.ai === 'traffic') updateTraffic(c, dt);
     updateParticles(dt);
+    updateLivingWorld(dt);
     return;
   }
   if (gameState !== 'playing') return;
@@ -4284,6 +5825,9 @@ function update(dt) {
   updateCarParts(dt);
   updatePeds(dt);
   updatePolice(dt);
+  updateGangs(dt);
+  updateMissions(dt);
+  updateLivingWorld(dt);
   updateBullets(dt);
   updateProjectiles(dt);
   updateFlames(dt);
@@ -4297,6 +5841,7 @@ function update(dt) {
   if (combo.timer > 0) { combo.timer -= dt; if (combo.timer <= 0) { combo.count = 0; combo.mult = 1; } }
   updateCamera(dt);
   Snd.sirenLevel = wanted > 0 ? clamp(1 - nearestCopDist() / 800, 0, 1) : 0;
+  Snd.sirenSet = sirenVoices();
 }
 let lastT = 0;
 function loop(ts) {
@@ -4331,6 +5876,7 @@ mouse.x = viewW / 2; mouse.y = viewH / 2;
 canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
 canvas.addEventListener('mousedown', e => {
   Snd.init();
+  if (gameState === 'dialog') { advanceDialog(); return; }
   if (e.button === 2) { if (gameState === 'playing') detonateC4(); return; }
   mouse.down = true;
 });
@@ -4339,6 +5885,8 @@ addEventListener('mouseup', () => { mouse.down = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('touchstart', e => {
   Snd.init();
+  if (gameState === 'dialog') { advanceDialog(); e.preventDefault(); return; }
+  if (phone.ring && e.changedTouches[0] && e.changedTouches[0].clientX > innerWidth - 330 && e.changedTouches[0].clientY < 160) { answerPhone(true); e.preventDefault(); return; }
   for (const t of e.changedTouches) {
     if (t.clientX < innerWidth * 0.55 && !touchMove.active) touchMove = { active: true, id: t.identifier, ox: t.clientX, oy: t.clientY, x: t.clientX, y: t.clientY };
   }
