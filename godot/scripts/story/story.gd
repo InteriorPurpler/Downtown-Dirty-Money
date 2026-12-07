@@ -12,8 +12,10 @@ var phone = { "ring": null, "t": 0, "cd": 45 }
 var marker_lock = false
 var REP_RANKS = [[0, "Новичок"], [150, "Шестёрка"], [450, "Бегунок"], [900, "Свой человек"], [1600, "Авторитет"], [3000, "Легенда района"]]
 var CONTACTS = { "vinnie": { "name": "Винни", "role": "автосервис «Винни Моторс»", "col": "#ffa726", "skin": "#e0ac69", "hair": "#3b2a1a", "shirt": "#6d4c41", "cap": true, "letter": "В" }, "rico": { "name": "Рико", "role": "король уличных гонок", "col": "#4fc3f7", "skin": "#c68642", "hair": "#111111", "shirt": "#0277bd", "cap": false, "letter": "Р" }, "rosa": { "name": "Мама Роза", "role": "глава банды «Розы»", "col": "#f06292", "skin": "#8d5524", "hair": "#2b1b14", "shirt": "#ad1457", "cap": false, "letter": "М" }, "me": { "name": "Ты", "role": "", "col": "#ce93d8", "skin": "#f1c27d", "hair": "#f1c40f", "shirt": "#8e44ad", "cap": true } }
+var _filled_CONTACTS = U.fill_keys([CONTACTS])
 var CAR_NAMES = { "sport": "спорткар", "sedan": "седан", "van": "фургон", "taxi": "такси" }
 var STORY = [{ "giver": "vinnie", "type": "steal", "title": "Первая тачка", "reward": 1200, "rep": 120, "o": { "carType": "sport", "color": "#d50000", "colorName": "красный", "minHp": 0.4 }, "intro": [["vinnie", "Так-так, новенький... Говорят, ты ищешь работу и не задаёшь вопросов."], ["me", "Деньги нужны. Много."], ["vinnie", U.cat("Тогда начнём с простого. Есть клиент — хочет красный спорткар. На ", "восточных улицах один такой стоит без присмотра.")], ["vinnie", "Пригони его в мой гараж. Поцарапаешь — вычту из твоей доли."]], "outro": [["vinnie", "Неплохо, неплохо. Ворота закрылись — копы этот номер больше не увидят."], ["vinnie", "Заходи ещё. И держи телефон включённым — я звоню, когда есть работа."]] }, { "giver": "vinnie", "type": "deliver", "title": "Горячая посылка", "reward": 1800, "rep": 150, "o": { "ambush": "dragons", "time": 1.0 }, "intro": [["vinnie", "Нужно забрать посылку и доставить её одному человеку. Быстро."], ["me", "Что внутри?"], ["vinnie", "Меньше знаешь — дольше живёшь. Говорят, «Драконы» охотятся за ней. Не тормози."]], "outro": [["vinnie", "«Драконы» устроили засаду? Ха! Значит, посылка того стоила."], ["vinnie", "Кстати, тобой интересовался Рико — местный гонщик. Загляни к нему."]] }, { "giver": "rico", "type": "race", "title": "Ночной заезд", "reward": 2500, "rep": 200, "o": { "cps": 9, "rivals": 2, "skill": 0.9 }, "intro": [["rico", "Так это ты угнал «Фурию» у Винни из-под носа? Уважаю."], ["rico", "Посмотрим, как ты водишь. Гонка через весь район: держись чекпойнтов."], ["rico", "Придёшь первым — деньги твои. Бери тачку побыстрее."]], "outro": [["rico", "Чёрт, да ты псих за рулём! Мне такие нравятся."], ["rico", "Мама Роза ищет людей. Скажи, что от меня."]] }, { "giver": "rosa", "type": "turf", "title": "Черепа на нашей улице", "reward": 3000, "rep": 260, "o": { "gang": "skulls", "n": 6 }, "intro": [["rosa", "Рико говорит, ты надёжный. Посмотрим."], ["rosa", "«Черепа» торгуют дрянью рядом с нашими домами. Их бригада засела в квартале на границе."], ["rosa", "Выбей их оттуда — и квартал станет нашим. Розы своих не забывают."]], "outro": [["rosa", "Квартал наш. Мои девочки и парни теперь будут звать тебя братом."], ["rosa", "Но «Драконы» видели, что ты сделал. Будь осторожен."]] }, { "giver": "rosa", "type": "turf", "title": "Ответ Драконам", "reward": 4500, "rep": 320, "o": { "gang": "dragons", "n": 8 }, "intro": [["rosa", "«Драконы» сожгли наш магазин этой ночью. Ответим."], ["rosa", "Их боевики собрались у нашей северной границы. Восемь человек. Хорошо вооружены."], ["me", "Запасусь патронами."], ["rosa", "Возьми лучшее, что есть у Аммо. Я плачу."]], "outro": [["rosa", "Ты сделал то, что мои люди не могли годами."], ["rosa", "Винни звонил. Говорит, у него есть план на большие деньги. Очень большие."]] }, { "giver": "vinnie", "type": "heist", "title": "Грязные деньги", "reward": 25000, "rep": 600, "o": { "hold": 18 }, "intro": [["vinnie", "Центральный банк. В пятницу туда привозят наличку для всего даунтауна."], ["vinnie", "Заходишь, вскрываешь хранилище — нужно секунд двадцать. Сигнализация сработает сразу."], ["rosa", "Мои люди займут копов на соседних улицах. Но погоня будет жёсткой."], ["vinnie", "Ворвёшься ко мне в гараж — ворота закроются, и копы останутся с носом. Удачи, партнёр."]], "outro": [["vinnie", "ХА-ХА! Ты посмотри на это! Мешки с деньгами!"], ["rosa", U.cat("Город теперь знает твоё имя. Даунтаун твой, ", "партнёр.")], ["me", "Это только начало."]] }]
+var _filled_STORY = U.fill_keys([STORY, STORY.map(func(d): return d.o)])
 # подработки по телефону
 var SIDE_JOBS = { "vinnie": [{ "type": "steal", "title": "Угон на заказ" }, { "type": "deliver", "title": "Срочная доставка" }], "rico": [{ "type": "race", "title": "Уличная гонка" }], "rosa": [{ "type": "turf", "title": "Зачистка района" }, { "type": "deliver", "title": "Передача для Роз" }] }
 
@@ -78,13 +80,13 @@ func start_mission(def):
 	var rk = rep_rank()
 	var m = { "type": def.type, "title": def.title, "giver": def.giver, "side": not not U.g(def, "side"), "story": def.story, "o": U.assign({}, U.gor(def, "o", {})), "reward": U.gor(def, "reward", 0), "rep": U.gor(def, "rep", 0), "stage": 0, "t": 0, "timer": 0, "obj": "", "target": null, "hostile": [], "crew": [], "cars": [], "data": {} }
 	if U.g(m, "side"):
-		var base = { "steal": 900, "deliver": 700, "race": 1400, "turf": 1600 }[m.type]
+		var base = U.at({ "steal": 900, "deliver": 700, "race": 1400, "turf": 1600 }, m.type)
 		m.reward = round(base * (1 + rk * 0.3) * U.rand(0.9, 1.25) / 50.0) * 50
-		m.rep = { "steal": 40, "deliver": 30, "race": 55, "turf": 60 }[m.type]
+		m.rep = U.at({ "steal": 40, "deliver": 30, "race": 55, "turf": 60 }, m.type)
 		if m.type == "steal":
 			var t = U.choice(["sport", "sport", "sedan", "van", "taxi"])
 			m.o = { "carType": t, "color": U.choice(["#d50000", "#ffd600", "#00c853", "#2962ff", "#212121", "#ff6d00"]), "minHp": 0.35 }
-			m.o.colorName = { "#d50000": "красный", "#ffd600": "жёлтый", "#00c853": "зелёный", "#2962ff": "синий", "#212121": "чёрный", "#ff6d00": "оранжевый" }[m.o.color]
+			m.o.colorName = U.at({ "#d50000": "красный", "#ffd600": "жёлтый", "#00c853": "зелёный", "#2962ff": "синий", "#212121": "чёрный", "#ff6d00": "оранжевый" }, m.o.color)
 		if m.type == "deliver":
 			m.o = { "ambush": U.choice(["skulls", "dragons"]) if randf() < 0.35 else null, "time": U.rand(0.85, 1.05), "fragile": randf() < 0.35 }
 		if m.type == "race":
@@ -95,9 +97,9 @@ func start_mission(def):
 	m.booms = 0
 	m.jacks = 0  # статистика для итоговой карточки
 	mission = m
-	MissionTypes.MT[m.type].start.call(m)
+	U.at(MissionTypes.MT, m.type).start.call(m)
 	Snd.mission_start()
-	m_banner = { "text": str(m.title).to_upper(), "sub": U.cat(CONTACTS[m.giver].name, " • ", m.obj), "col": CONTACTS[m.giver].col, "t": 0, "dur": 3.2 }
+	m_banner = { "text": str(m.title).to_upper(), "sub": U.cat(U.at(CONTACTS, m.giver).name, " • ", m.obj), "col": U.at(CONTACTS, m.giver).col, "t": 0, "dur": 3.2 }
 
 func cleanup_mission(m):
 	for c in m.cars:
@@ -129,7 +131,7 @@ func complete_mission(m, extra):
 	if extra and U.g(extra, "note"):
 		rows.append(["Итог", extra.note, "#82b1ff"])
 	m_banner = null
-	pass_card = { "t": 0, "dur": OutroMusic.LEN, "title": m.title, "col": CONTACTS[m.giver].col if CONTACTS[m.giver] else "#ffd54f", "rows": rows }
+	pass_card = { "t": 0, "dur": OutroMusic.LEN, "title": m.title, "col": U.at(CONTACTS, m.giver).col if U.at(CONTACTS, m.giver) else "#ffd54f", "rows": rows }
 	Snd.mission_pass(len(rows))
 	Fx.check_milestones()
 	var rk = rep_rank()
@@ -246,8 +248,8 @@ func begin_race(m):
 	pc.vy = 0
 	pc.vx = pc.vy
 	for r in range(ceili(m.o.rivals)):
-		var b = slots[r][0]
-		var s = slots[r][1]
+		var b = U.at(slots, r)[0]
+		var s = U.at(slots, r)[1]
 		var lx = -ay
 		var ly = ax
 		var x = pc.x + ax * b + lx * s * (1 if U.jmod(r, 2) else -1)
@@ -275,13 +277,13 @@ func update_racer(c, dt):
 	if U.g(R, "done"):
 		Cars.update_car(c, dt, { "throttle": 0, "brake": true, "steer": 0, "handbrake": false, "noReverse": true })
 		return
-	var cp = cps[R.k]
+	var cp = U.at(cps, R.k)
 	if U.dist2(c.x, c.y, cp.x, cp.y) < 70 * 70:
 		R.k += 1
 		if R.k >= len(cps):
 			R.done = true
 			return
-	var tgt = cps[R.k]
+	var tgt = U.at(cps, R.k)
 	var nav = Police.cop_nav(c, tgt.x, tgt.y)
 	var tx = nav.x
 	var ty = nav.y
@@ -290,7 +292,7 @@ func update_racer(c, dt):
 	var my_k = m.data.k
 	var lead = R.k - my_k
 	var want = G.CAR_TYPES.sport.max * R.skill * (0.88 if lead > 1 else 1.08 if lead < -1 else 1) * (1 - World.weather.rainK * 0.12)
-	var nxt = cps[R.k + 1]
+	var nxt = U.at(cps, R.k + 1)
 	if nxt and d_t < 170:
 		var turn = abs(U.ang_diff(atan2(nxt.y - tgt.y, nxt.x - tgt.x), atan2(tgt.y - c.y, tgt.x - c.x)))
 		if turn > 0.6:
@@ -336,7 +338,7 @@ func update_missions(dt):
 			pass_card = null
 	if mission:
 		mission.maxW = max(U.gor(mission, "maxW", 0), G.wanted)
-		MissionTypes.MT[mission.type].update.call(mission, dt)
+		U.at(MissionTypes.MT, mission.type).update.call(mission, dt)
 		if mission:
 			mission.t0 = U.gor(mission, "t0", 0) + dt
 	elif story.ch < len(STORY):
@@ -347,7 +349,7 @@ func update_missions(dt):
 			if U.hyp(G.player.x - cp.x, G.player.y - cp.y) > 90:
 				marker_lock = false
 		elif not G.player.anim and G.wanted == 0 and in_marker(cp.x, cp.y, 30, false, 80):
-			var C = CONTACTS[def.giver]
+			var C = U.at(CONTACTS, def.giver)
 			m_banner = null
 			Phone.start_dialog(def.intro, func(): return start_mission(U.assign({ "story": true }, def)))
 			null
@@ -384,7 +386,7 @@ func compute_route():
 			break
 		s.x = nv.x
 		s.y = nv.y
-		pts.append({ "x": s.x, "y": s.y })
+		pts.append({ "x": s.x, "y": s.y, "nx": null, "ny": null })
 		if nv.x == T.x and nv.y == T.y:
 			break
 	return pts

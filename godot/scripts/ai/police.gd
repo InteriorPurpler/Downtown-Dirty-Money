@@ -56,7 +56,7 @@ func cop_fire(sx: float, sy: float, spread: float) -> void:
 	var a := atan2(ty - sy, tx - sx) + U.rand(-spread, spread)
 	var mx := sx + cos(a) * 14
 	var my := sy + sin(a) * 14
-	G.bullets.append({ "x": mx, "y": my, "vx": cos(a) * 640, "vy": sin(a) * 640, "life": 0.75, "owner": 'cop' })
+	G.bullets.append({ "x": mx, "y": my, "vx": cos(a) * 640, "vy": sin(a) * 640, "life": 0.75, "owner": 'cop', "carDmg": null, "knock": null, "pierce": null, "lethal": null, "color": null, "width": null, "hit": null, "gang": null, "dmg": null })
 	Fx.spawn_particles(mx, my, 2, { "type": 'flash', "color": '#ffeaa7', "spMin": 10, "spMax": 50, "lifeMin": 0.03, "lifeMax": 0.07, "sMin": 3, "sMax": 6 })
 	Snd.cop_shot(clampf(1 - U.hyp(player.x - sx, player.y - sy) / 700, 0.15, 1))
 

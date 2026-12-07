@@ -46,7 +46,7 @@ func migrate_legacy():
 func make_save():
 	var ammo = {}
 	for id in G.player.ammo:
-		ammo[id] = -1 if G.player.ammo[id] == INF else round(G.player.ammo[id])
+		ammo[id] = -1 if U.at(G.player.ammo, id) == INF else round(U.at(G.player.ammo, id))
 	var P = G.player.car if G.player.state == "driving" and G.player.car else G.player
 	return { "v": 1, "savedAt": U.epoch_ms(), "playTime": round(G.play_time), "money": round(G.money), "story": { "ch": Story.story.ch, "rep": Story.story.rep, "done": not not U.g(Story.story, "done") }, "weapon": G.player.weapon, "ammo": ammo, "armor": round(G.player.armor if G.player.armor else 0), "stats": U.assign({}, G.stats), "clock": round(World.clock_min), "weather": World.weather.kind, "turf": Gangs.turf.map(func(col): return U.slice(col)), "pos": { "x": round(P.x), "y": round(P.y) } }
 
@@ -80,11 +80,11 @@ func apply_save(d):
 	if U.g(d, "ammo"):
 		G.player.ammo = { "fists": INF }
 		for id in d.ammo:
-			if Weapons.WEAPON_BY_ID[id]:
-				G.player.ammo[id] = INF if d.ammo[id] < 0 else d.ammo[id]
-		if G.player.ammo.pistol == null and len(G.player.ammo.keys()) == 1:
+			if U.at(Weapons.WEAPON_BY_ID, id):
+				G.player.ammo[id] = INF if U.at(d.ammo, id) < 0 else U.at(d.ammo, id)
+		if U.g(G.player.ammo, "pistol") == null and len(G.player.ammo.keys()) == 1:
 			G.player.ammo.pistol = 90
-	if U.g(d, "weapon") and G.player.ammo[d.weapon] != null:
+	if U.g(d, "weapon") and U.at(G.player.ammo, d.weapon) != null:
 		G.player.weapon = d.weapon
 	G.player.armor = U.g(d, "armor") if U.g(d, "armor") else 0
 	if U.g(d, "stats"):
@@ -120,8 +120,8 @@ func fmt_play(sec):
 func slot_summary(d):
 	var ch = d.story.ch if U.g(d, "story") else 0
 	var done = d.story.done if U.g(d, "story") else U.g(d, "story")
-	var next = Story.STORY[ch] if not done and Story.STORY[ch] else null
-	return { "title": "Сюжет пройден — город твой" if done else U.cat("Глава ", ch + 1, " из ", len(Story.STORY), " • «", next.title if next else "", "»"), "prog": 1 if done else ch / float(len(Story.STORY)), "rank": Story.REP_RANKS[Story.REP_RANKS.reduce(func(a, r, i): return i if U.g(d, "story") and d.story.rep >= r[0] else a, 0)][1] }
+	var next = U.at(Story.STORY, ch) if not done and U.at(Story.STORY, ch) else null
+	return { "title": "Сюжет пройден — город твой" if done else U.cat("Глава ", ch + 1, " из ", len(Story.STORY), " • «", next.title if next else "", "»"), "prog": 1 if done else ch / float(len(Story.STORY)), "rank": U.at(Story.REP_RANKS, U.reduce_i(Story.REP_RANKS, func(a, r, i): return i if U.g(d, "story") and d.story.rep >= r[0] else a, 0))[1] }
 
 # open_saves — см. ручную реализацию
 

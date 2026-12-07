@@ -9,6 +9,7 @@ var WEAPON_CATS = [{ "id": "all", "name": "Всё" }, { "id": "melee", "name": "
 var WEAPONS = [{ "id": "fists", "name": "Кулаки", "cat": "melee", "kind": "melee", "price": 0, "cd": 0.35, "range": 50, "arc": 1.8, "knock": 200, "swing": 0.18, "st": [1, 3, 1], "desc": "Всегда с тобой." }, { "id": "bat", "name": "Бейсбольная бита", "cat": "melee", "kind": "melee", "price": 150, "cd": 0.5, "range": 62, "arc": 2.2, "knock": 300, "carDmg": 8, "multi": true, "breaks": true, "swing": 0.26, "mlen": 17, "st": [2, 2, 2], "desc": "Классика уличных разборок." }, { "id": "golf", "name": "Клюшка для гольфа", "cat": "melee", "kind": "melee", "price": 400, "cd": 0.6, "range": 64, "arc": 2.0, "knock": 700, "nonLethal": true, "carDmg": 6, "multi": true, "breaks": true, "swing": 0.3, "mlen": 19, "st": [1, 2, 2], "desc": "Отправляет прохожих в полёт. Фор!" }, { "id": "knife", "name": "Нож", "cat": "melee", "kind": "melee", "price": 250, "cd": 0.28, "range": 46, "arc": 1.5, "knock": 110, "lethal": true, "swing": 0.16, "mlen": 9, "st": [3, 4, 1], "desc": "Тихо и смертельно." }, { "id": "katana", "name": "Катана", "cat": "melee", "kind": "melee", "price": 1200, "cd": 0.38, "range": 76, "arc": 3.0, "knock": 240, "lethal": true, "multi": true, "carDmg": 14, "breaks": true, "swing": 0.22, "mlen": 24, "st": [4, 3, 3], "desc": "Режет всех в широком секторе." }, { "id": "chainsaw", "name": "Бензопила", "cat": "melee", "kind": "melee", "price": 4000, "cd": 0.09, "range": 58, "arc": 1.4, "knock": 70, "lethal": true, "multi": true, "carDmg": 7, "breaks": true, "auto": true, "saw": true, "top": { "len": 20, "w": 6, "c": "#ff8f00", "two": true }, "st": [5, 5, 1], "desc": "Пилит людей, машины и столбы." }, { "id": "pistol", "name": "Пистолет", "cat": "pistol", "kind": "bullet", "price": 300, "ammoPack": 30, "ammoPrice": 40, "startAmmo": 60, "cd": 0.2, "spread": 0.035, "speed": 780, "life": 0.85, "carDmg": 8, "knock": 230, "driveBy": true, "snd": "pistol", "shake": 0.6, "top": { "len": 9, "w": 3.2, "c": "#1b1b1b" }, "st": [2, 3, 3], "desc": "Надёжный 9 мм. Стреляет и из машины." }, { "id": "deagle", "name": "Desert Eagle", "cat": "pistol", "kind": "bullet", "price": 1500, "ammoPack": 14, "ammoPrice": 90, "startAmmo": 28, "cd": 0.45, "spread": 0.015, "speed": 980, "life": 0.9, "carDmg": 24, "knock": 420, "pierce": 1, "driveBy": true, "snd": "deagle", "shake": 3, "top": { "len": 11, "w": 3.8, "c": "#9e9e9e" }, "st": [4, 1, 4], "desc": "Прошивает насквозь. Отдача — зверь." }, { "id": "sawnoff", "name": "Обрез", "cat": "pistol", "kind": "bullet", "price": 1800, "ammoPack": 12, "ammoPrice": 100, "startAmmo": 24, "cd": 0.7, "pellets": 6, "spread": 0.38, "speed": 720, "life": 0.28, "carDmg": 6, "knock": 380, "driveBy": true, "snd": "shotgun", "shake": 4, "top": { "len": 13, "w": 4.4, "c": "#4e342e" }, "st": [4, 1, 1], "desc": "Дробовик в кармане. Работает из машины." }, { "id": "uzi", "name": "Узи", "cat": "auto", "kind": "bullet", "price": 2000, "ammoPack": 60, "ammoPrice": 100, "startAmmo": 120, "cd": 0.065, "spread": 0.13, "speed": 720, "life": 0.7, "carDmg": 5, "knock": 180, "driveBy": true, "snd": "smg", "shake": 0.5, "top": { "len": 11, "w": 3.6, "c": "#263238" }, "st": [2, 5, 2], "desc": "Ливень свинца. Отлично из окна машины." }, { "id": "tommy", "name": "Томми-ган", "cat": "auto", "kind": "bullet", "price": 3500, "ammoPack": 100, "ammoPrice": 180, "startAmmo": 100, "cd": 0.075, "spread": 0.09, "speed": 760, "life": 0.8, "carDmg": 7, "knock": 220, "driveBy": true, "snd": "smg", "shake": 0.7, "top": { "len": 18, "w": 4, "c": "#5d4037", "two": true }, "st": [3, 5, 3], "desc": "Гангстерская классика с дисковым магазином." }, { "id": "ak", "name": "АК-47", "cat": "auto", "kind": "bullet", "price": 4500, "ammoPack": 60, "ammoPrice": 200, "startAmmo": 90, "cd": 0.1, "spread": 0.05, "speed": 920, "life": 0.9, "carDmg": 11, "knock": 340, "snd": "rifle", "shake": 1, "top": { "len": 22, "w": 3.6, "c": "#3e2723", "two": true }, "st": [4, 4, 4], "desc": "Мощный и точный. Легенда." }, { "id": "minigun", "name": "Миниган", "cat": "auto", "kind": "bullet", "price": 25000, "ammoPack": 300, "ammoPrice": 900, "startAmmo": 500, "cd": 0.028, "spread": 0.11, "speed": 950, "life": 0.85, "carDmg": 8, "knock": 360, "spin": true, "slow": true, "snd": "minigun", "shake": 1.2, "top": { "len": 22, "w": 7, "c": "#424242", "two": true }, "st": [5, 5, 4], "desc": "Шесть стволов. Нужно раскрутить. Конец всему." }, { "id": "shotgun", "name": "Дробовик", "cat": "heavy", "kind": "bullet", "price": 2500, "ammoPack": 16, "ammoPrice": 120, "startAmmo": 24, "cd": 0.75, "pellets": 9, "spread": 0.3, "speed": 780, "life": 0.34, "carDmg": 7, "knock": 450, "snd": "shotgun", "shake": 4, "top": { "len": 22, "w": 3.6, "c": "#5d4037", "two": true }, "st": [5, 1, 2], "desc": "В упор сносит всё." }, { "id": "sniper", "name": "Снайперская винтовка", "cat": "heavy", "kind": "bullet", "price": 7000, "ammoPack": 10, "ammoPrice": 250, "startAmmo": 15, "cd": 1.1, "spread": 0, "speed": 2400, "life": 0.65, "carDmg": 50, "knock": 650, "pierce": 4, "laser": true, "scope": true, "snd": "sniper", "shake": 3, "tracer": "rgba(255,90,90,0.95)", "tw": 2, "top": { "len": 28, "w": 3, "c": "#1b2a1b", "two": true }, "st": [5, 1, 5], "desc": "Лазерный прицел, пробивает 4 цели." }, { "id": "flamer", "name": "Огнемёт", "cat": "heavy", "kind": "flame", "price": 9000, "ammoPack": 200, "ammoPrice": 350, "startAmmo": 250, "cd": 0.035, "auto": true, "snd": "flame", "tank": true, "top": { "len": 20, "w": 4.5, "c": "#b71c1c", "two": true }, "st": [4, 5, 2], "desc": "Поджигает людей, машины и асфальт." }, { "id": "gravity", "name": "Гравипушка", "cat": "heavy", "kind": "wave", "price": 30000, "ammoPack": 10, "ammoPrice": 1200, "startAmmo": 15, "cd": 0.9, "snd": "wave", "shake": 9, "top": { "len": 18, "w": 6, "c": "#5e35b1", "two": true }, "st": [5, 1, 3], "desc": "Ударная волна раскидывает машины как игрушки." }, { "id": "grenade", "name": "Гранаты", "cat": "explosive", "kind": "throw", "proj": "grenade", "price": 600, "ammoPack": 5, "ammoPrice": 450, "startAmmo": 5, "cd": 0.6, "st": [5, 1, 3], "desc": "Бросок под курсор. Взрыв через 2 секунды." }, { "id": "molotov", "name": "Коктейль Молотова", "cat": "explosive", "kind": "throw", "proj": "molotov", "price": 500, "ammoPack": 5, "ammoPrice": 350, "startAmmo": 5, "cd": 0.6, "st": [3, 1, 3], "desc": "Разливает горящее море." }, { "id": "c4", "name": "Липкая бомба", "cat": "explosive", "kind": "throw", "proj": "c4", "price": 1500, "ammoPack": 5, "ammoPrice": 700, "startAmmo": 5, "cd": 0.5, "st": [5, 1, 2], "desc": "Липнет к машинам. Подрыв: G или правая кнопка мыши." }, { "id": "gl", "name": "Гранатомёт", "cat": "explosive", "kind": "gl", "proj": "glnade", "price": 12000, "ammoPack": 8, "ammoPrice": 500, "startAmmo": 12, "cd": 0.8, "snd": "gl", "shake": 3, "top": { "len": 20, "w": 6, "c": "#37474f", "two": true }, "st": [5, 2, 4], "desc": "Навесом по курсору, взрыв от касания." }, { "id": "rpg", "name": "РПГ-7", "cat": "explosive", "kind": "rocket", "price": 18000, "ammoPack": 4, "ammoPrice": 600, "startAmmo": 6, "cd": 1.2, "snd": "rocket", "shake": 6, "top": { "len": 26, "w": 5, "c": "#556b2f", "two": true }, "st": [5, 1, 5], "desc": "Ракета взрывается от попадания во что угодно." }]
 var WEAPON_BY_ID = {}
 var GEAR = [{ "id": "armor", "name": "Бронежилет", "cat": "gear", "price": 600, "desc": "Поглощает 70% урона. 100 единиц брони." }, { "id": "medkit", "name": "Аптечка", "cat": "gear", "price": 300, "desc": "Полностью восстанавливает здоровье." }]
+var _filled_WEAPONS = U.fill_keys([WEAPONS, GEAR])
 var CRATE_POOL = ["bat", "knife", "golf", "pistol", "uzi", "sawnoff", "shotgun", "molotov", "grenade", "tommy", "deagle"]
 # ----- иконки оружия (вид сбоку) в рамке 100×40 -----
 var ICONS = { "fists": [["c", "#f1c27d", 50, 20, 13], ["r", "#d9a066", 40, 9, 22, 6], ["r", "#e0ac69", 60, 16, 8, 10]], "bat": [["p", "#b07a3c", [[10, 23], [90, 15], [95, 20], [90, 25], [10, 27]]], ["r", "#3e2723", 4, 22, 9, 6]], "golf": [["r", "#cfd8dc", 12, 19, 72, 3], ["r", "#212121", 4, 17.5, 16, 6], ["p", "#90a4ae", [[82, 13], [97, 16], [97, 28], [84, 26]]]], "knife": [["p", "#cfd8dc", [[42, 15], [94, 19], [42, 25]]], ["r", "#3e2723", 12, 16, 28, 9], ["r", "#9e9e9e", 38, 12, 4, 16]], "katana": [["p", "#eceff1", [[32, 17], [97, 14], [96, 18], [32, 22]]], ["r", "#1a1a1a", 4, 16, 24, 7], ["r", "#b8860b", 27, 12, 4, 15]], "chainsaw": [["r", "#ff8f00", 6, 13, 34, 19], ["r", "#212121", 10, 7, 22, 5], ["r", "#9e9e9e", 38, 17, 58, 10], ["r", "#616161", 40, 20, 54, 4]], "pistol": [["r", "#37474f", 28, 12, 48, 9], ["p", "#263238", [[32, 21], [46, 21], [42, 36], [30, 36]]], ["r", "#263238", 46, 21, 8, 5]], "deagle": [["r", "#bdbdbd", 20, 10, 64, 12], ["r", "#9e9e9e", 20, 10, 64, 4], ["p", "#212121", [[26, 22], [44, 22], [40, 38], [24, 38]]]], "sawnoff": [["r", "#455a64", 40, 12, 50, 5], ["r", "#37474f", 40, 17, 50, 5], ["p", "#6d4c41", [[6, 22], [42, 13], [42, 25], [14, 33]]]], "uzi": [["r", "#263238", 24, 12, 46, 12], ["r", "#37474f", 70, 15, 12, 4], ["r", "#212121", 42, 24, 9, 15], ["r", "#455a64", 6, 14, 20, 3]], "tommy": [["p", "#8d5a2b", [[4, 18], [28, 14], [28, 24], [8, 30]]], ["r", "#37474f", 26, 12, 30, 11], ["r", "#455a64", 56, 14, 36, 6], ["c", "#263238", 44, 30, 8], ["r", "#8d5a2b", 64, 20, 6, 10]], "ak": [["p", "#8d5a2b", [[4, 17], [26, 14], [26, 24], [6, 29]]], ["r", "#37474f", 26, 13, 34, 10], ["r", "#8d5a2b", 60, 14, 16, 7], ["r", "#263238", 76, 15, 21, 4], ["p", "#263238", [[40, 23], [48, 23], [53, 37], [45, 38]]], ["p", "#3e2723", [[30, 23], [36, 23], [34, 32], [29, 32]]]], "minigun": [["r", "#757575", 46, 10, 50, 4], ["r", "#616161", 46, 16, 50, 4], ["r", "#757575", 46, 22, 50, 4], ["r", "#424242", 14, 7, 34, 23], ["r", "#212121", 18, 2, 20, 5], ["p", "#b8860b", [[20, 30], [30, 30], [26, 39], [16, 39]]]], "shotgun": [["p", "#6d4c41", [[4, 18], [26, 15], [26, 24], [8, 30]]], ["r", "#37474f", 26, 14, 20, 9], ["r", "#455a64", 46, 14, 50, 4], ["r", "#5d4037", 54, 18, 22, 6]], "sniper": [["p", "#2e3b2e", [[4, 17], [30, 15], [30, 24], [10, 30]]], ["r", "#263238", 30, 15, 30, 7], ["r", "#212121", 60, 16, 37, 3], ["r", "#111111", 34, 7, 26, 6], ["c", "#4fc3f7", 60, 10, 2.6]], "flamer": [["r", "#b71c1c", 20, 14, 46, 8], ["r", "#616161", 66, 15, 26, 5], ["r", "#ff8f00", 24, 22, 24, 12], ["c", "#ffab00", 95, 17, 3.5]], "gravity": [["p", "#5e35b1", [[8, 22], [30, 10], [70, 12], [70, 28], [30, 30]]], ["c", "#b388ff", 82, 20, 11], ["c", "#5e35b1", 82, 20, 7], ["c", "#00e5ff", 40, 20, 5]], "grenade": [["c", "#556b2f", 50, 25, 13], ["r", "#9e9e9e", 45, 6, 9, 7], ["r", "#757575", 53, 8, 12, 4]], "molotov": [["p", "#2e7d32", [[40, 38], [60, 38], [60, 20], [54, 14], [54, 6], [46, 6], [46, 14], [40, 20]]], ["r", "#e0c090", 45, 1, 10, 6], ["c", "#ff9800", 50, 2, 4]], "c4": [["r", "#9e9e9e", 26, 11, 48, 22], ["r", "#424242", 26, 18, 48, 5], ["r", "#e53935", 66, 6, 2, 8], ["r", "#1e88e5", 70, 6, 2, 8], ["c", "#ff1744", 34, 15, 2.5]], "gl": [["p", "#455a64", [[4, 18], [24, 14], [24, 24], [8, 30]]], ["r", "#37474f", 24, 12, 34, 12], ["r", "#455a64", 56, 10, 40, 14], ["c", "#263238", 40, 27, 9]], "rpg": [["r", "#556b2f", 6, 15, 78, 8], ["r", "#2e7d32", 78, 12, 8, 14], ["p", "#33691e", [[86, 12], [98, 19], [86, 26]]], ["r", "#3e2723", 36, 23, 6, 11], ["r", "#3e2723", 54, 23, 6, 11], ["r", "#212121", 46, 8, 6, 7]], "armor": [["p", "#37474f", [[30, 4], [42, 4], [50, 10], [58, 4], [70, 4], [74, 36], [26, 36]]], ["r", "#546e7a", 34, 14, 32, 8], ["r", "#546e7a", 34, 25, 32, 8]], "medkit": [["r", "#eceff1", 28, 8, 44, 28], ["r", "#e53935", 46, 12, 8, 20], ["r", "#e53935", 40, 18, 20, 8], ["r", "#b0bec5", 42, 4, 16, 5]] }
@@ -139,7 +140,7 @@ func _init() -> void:
 		WEAPON_BY_ID[w.id] = w
 
 func draw_weapon_icon(g, id, x, y, w, h):
-	var shapes = ICONS[id]
+	var shapes = U.at(ICONS, id)
 	if not shapes:
 		return
 	var s = min(w / 100.0, h / 40.0)
@@ -178,22 +179,22 @@ func draw_weapon_icon(g, id, x, y, w, h):
 
 # ----- инвентарь -----
 func weapon_def():
-	return U.orv(WEAPON_BY_ID[G.player.weapon], WEAPON_BY_ID.fists)
+	return U.orv(U.at(WEAPON_BY_ID, G.player.weapon), WEAPON_BY_ID.fists)
 
 func owned_weapons():
-	return WEAPONS.filter(func(w): return G.player.ammo[w.id] != null)
+	return WEAPONS.filter(func(w): return U.at(G.player.ammo, w.id) != null)
 
 func give_weapon(id, amount):
-	var w = WEAPON_BY_ID[id]
-	var is_new = G.player.ammo[id] == null
+	var w = U.at(WEAPON_BY_ID, id)
+	var is_new = U.at(G.player.ammo, id) == null
 	if w.kind == "melee":
 		G.player.ammo[id] = INF
 	else:
-		G.player.ammo[id] = min(9999, (G.player.ammo[id] if G.player.ammo[id] else 0) + (amount if amount else 0))
+		G.player.ammo[id] = min(9999, (U.at(G.player.ammo, id) if U.at(G.player.ammo, id) else 0) + (amount if amount else 0))
 	return is_new
 
 func select_weapon(id):
-	if G.player.ammo[id] == null or id == G.player.weapon:
+	if U.at(G.player.ammo, id) == null or id == G.player.weapon:
 		return
 	G.player.weapon = id
 	G.player.wCd = 0.15
@@ -265,7 +266,7 @@ func update_weapon(dt, from_car):
 		if not from_car:
 			do_melee(w)
 		return
-	var ammo = G.player.ammo[w.id]
+	var ammo = U.at(G.player.ammo, w.id)
 	if ammo <= 0:
 		if first:
 			Snd.empty()
@@ -316,7 +317,7 @@ func update_weapon(dt, from_car):
 	elif w.kind == "wave":
 		do_gravity_wave(sx, sy, a)
 	elif w.kind == "rocket":
-		G.projectiles.append({ "kind": "rocket", "x": sx, "y": sy, "vx": cos(a) * 720, "vy": sin(a) * 720, "z": 0, "vz": 0, "t": 0, "ang": a })
+		G.projectiles.append({ "kind": "rocket", "x": sx, "y": sy, "vx": cos(a) * 720, "vy": sin(a) * 720, "z": 0, "vz": 0, "t": 0, "ang": a, "rot": null, "stuck": null, "car": null })
 		Fx.spawn_particles(G.player.x - cos(a) * 26, G.player.y - sin(a) * 26, 4, { "type": "smoke", "color": "#9e9e9e", "spMin": 40, "spMax": 120, "vx": -cos(a) * 90, "vy": -sin(a) * 90, "lifeMin": 0.3, "lifeMax": 0.6, "sMin": 4, "sMax": 8 })
 	elif w.kind == "throw" or w.kind == "gl":
 		throw_projectile(w, aim.x, aim.y, sx, sy)
@@ -326,7 +327,7 @@ func fire_bullets(w, sx, sy, a):
 	for i in range(n):
 		var aa = a + U.rand(-w.spread, w.spread)
 		var sp = w.speed * (U.rand(0.85, 1.1) if n > 1 else 1)
-		G.bullets.append({ "x": sx, "y": sy, "vx": cos(aa) * sp, "vy": sin(aa) * sp, "life": w.life * (U.rand(0.8, 1.15) if n > 1 else 1), "owner": "player", "carDmg": w.carDmg, "knock": w.knock, "pierce": U.gor(w, "pierce", 0), "lethal": not not U.g(w, "lethal"), "color": w.tracer, "width": w.tw, "hit": null })
+		G.bullets.append({ "x": sx, "y": sy, "vx": cos(aa) * sp, "vy": sin(aa) * sp, "life": w.life * (U.rand(0.8, 1.15) if n > 1 else 1), "owner": "player", "carDmg": w.carDmg, "knock": w.knock, "pierce": U.gor(w, "pierce", 0), "lethal": not not U.g(w, "lethal"), "color": w.tracer, "width": w.tw, "hit": null, "gang": null, "dmg": null })
 
 func do_melee(w):
 	G.player.wCd = w.cd
@@ -382,7 +383,7 @@ func do_melee(w):
 			hit = true
 	if U.g(w, "breaks"):
 		for pr in G.props:
-			if not pr.alive or Phys.HARD_PROPS[pr.type]:
+			if not pr.alive or U.at(Phys.HARD_PROPS, pr.type):
 				continue
 			var dx = pr.x - G.player.x
 			var dy = pr.y - G.player.y
@@ -407,7 +408,7 @@ func do_gravity_wave(sx, sy, a):
 	for i in range(22):
 		var aa = a + U.rand(-half, half)
 		var sp = U.rand(250, 600)
-		G.particles.append({ "x": sx, "y": sy, "vx": cos(aa) * sp, "vy": sin(aa) * sp, "life": 0, "maxLife": U.rand(0.3, 0.6), "size": U.rand(2, 4), "color": "#b388ff" if randf() < 0.5 else "#80deea", "type": "spark", "grav": 0, "rot": 0, "vr": 0 })
+		G.particles.append({ "x": sx, "y": sy, "vx": cos(aa) * sp, "vy": sin(aa) * sp, "life": 0, "maxLife": U.rand(0.3, 0.6), "size": U.rand(2, 4), "color": "#b388ff" if randf() < 0.5 else "#80deea", "type": "spark", "grav": 0, "rot": 0, "vr": 0, "maxR": null })
 	var in_cone = func(x, y, extra):
 		var dx = x - sx
 		var dy = y - sy
@@ -442,7 +443,7 @@ func do_gravity_wave(sx, sy, a):
 			c.ai = null
 		Damage.damage_car(c, 12 + 30 * k, true, sx, sy, "blast")
 	for pr in G.props:
-		if pr.alive and not Phys.HARD_PROPS[pr.type] and in_cone.call(pr.x, pr.y, 0) >= 0:
+		if pr.alive and not U.at(Phys.HARD_PROPS, pr.type) and in_cone.call(pr.x, pr.y, 0) >= 0:
 			Phys.destroy_prop(pr, null)
 	Fx.add_combo()
 
@@ -457,7 +458,7 @@ func throw_projectile(w, tx, ty, sx, sy):
 	var T = 0.32 + dist / 1800.0 if gl else 0.55 + dist / 1400.0
 	var z0 = 10 if gl else 16
 	var vz = (0.5 * PROJ_G * T * T - z0) / float(T)
-	G.projectiles.append({ "kind": w.proj, "x": sx, "y": sy, "vx": (ex - sx) / float(T), "vy": (ey - sy) / float(T), "z": z0, "vz": vz, "t": 0, "rot": U.rand(0, TAU), "stuck": false, "car": null })
+	G.projectiles.append({ "kind": w.proj, "x": sx, "y": sy, "vx": (ex - sx) / float(T), "vy": (ey - sy) / float(T), "z": z0, "vz": vz, "t": 0, "rot": U.rand(0, TAU), "stuck": false, "car": null, "ang": null })
 	if not gl:
 		G.player.throwT = 0.3
 		Snd.gun("throw")
@@ -685,7 +686,7 @@ func update_fires(dt):
 			Damage.damage_player(16 * dt)
 
 func ignite_ped(p, by_player):
-	if p.burnT > 0 or p.charred:
+	if U.nn(p.burnT) > 0 or p.charred:
 		return
 	p.burnT = U.rand(2.2, 3.2)
 	p.burnByPlayer = by_player
@@ -711,7 +712,7 @@ func update_burning(p, dt):
 	if randf() < dt * 28:
 		Fx.spawn_particles(p.x + U.rand(-5, 5), p.y + U.rand(-5, 5), 1, { "type": "fire", "color": U.choice(["#ff6b35", "#ffd166", "#ff9f1c"]), "spMin": 10, "spMax": 50, "lifeMin": 0.2, "lifeMax": 0.45, "sMin": 4, "sMax": 8 })
 	if p.state == "downed":
-		if p.burnT <= 0:
+		if U.nn(p.burnT) <= 0:
 			char_ped(p)
 			p.dead = true
 		return false
@@ -725,7 +726,7 @@ func update_burning(p, dt):
 	Phys.collide_buildings(p, p.r)
 	p.x = clamp(p.x, 16, G.WORLD - 16)
 	p.y = clamp(p.y, 16, G.WORLD - 16)
-	if p.burnT <= 0:
+	if U.nn(p.burnT) <= 0:
 		char_ped(p)
 		Damage.knock_ped(p, cos(p.angle) * 80, sin(p.angle) * 80, true, p.burnByPlayer)
 	return true

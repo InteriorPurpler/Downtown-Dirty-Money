@@ -28,7 +28,7 @@ func phone_ring(from = null):
 	if U.g(Story.phone, "ring") or Story.mission:
 		return
 	var id = from if from else (U.choice(["vinnie", "rico", "rosa"]) if Story.story.ch >= 4 else U.choice(["vinnie", "rico"]) if Story.story.ch >= 3 else "vinnie")
-	var job = U.choice(Story.SIDE_JOBS[id].filter(func(j): return j.type != "turf" or Story.story.ch >= 4))
+	var job = U.choice(U.at(Story.SIDE_JOBS, id).filter(func(j): return j.type != "turf" or Story.story.ch >= 4))
 	Story.phone.ring = { "from": id, "job": job, "t": 14 }
 	Snd.phone()
 
@@ -42,8 +42,8 @@ func answer_phone(yes):
 		Snd.click()
 		Hud.toast("Звонок сброшен")
 		return
-	var C = Story.CONTACTS[R.from]
-	var pitch = { "steal": "Есть заказ на тачку. Пригони — заплачу хорошо.", "deliver": "Нужно быстро перевезти пакет. Справишься?", "race": "Ребята собираются на заезд. Ставки высокие — подъезжай.", "turf": "Чужая бригада опять лезет на нашу землю. Разберись." }[R.job.type]
+	var C = U.at(Story.CONTACTS, R.from)
+	var pitch = U.at({ "steal": "Есть заказ на тачку. Пригони — заплачу хорошо.", "deliver": "Нужно быстро перевезти пакет. Справишься?", "race": "Ребята собираются на заезд. Ставки высокие — подъезжай.", "turf": "Чужая бригада опять лезет на нашу землю. Разберись." }, R.job.type)
 	start_dialog([[R.from, pitch]], func(): return Story.start_mission({ "giver": R.from, "type": R.job.type, "title": R.job.title, "side": true }))
 	null
 

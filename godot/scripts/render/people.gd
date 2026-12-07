@@ -85,7 +85,7 @@ func draw_person_body(p):
 	var bob_k = 1 + (abs(cos(ph)) * sp * 0.04 if moving else sin(G.time * 2.4 + ph) * 0.012)
 	var lean = sp * 0.9
 	var twist = s * 0.15 * min(sp, 1.2)
-	var leg_rel = U.ang_diff(p.moveAng if p.moveAng != null else p.angle, p.angle)
+	var leg_rel = U.ang_diff(p.moveAng if U.g(p, "moveAng") != null else p.angle, p.angle)
 	if leg_rel > PI / 2.0:
 		leg_rel -= PI
 	elif leg_rel < -PI / 2.0:

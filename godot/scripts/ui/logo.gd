@@ -36,9 +36,9 @@ func draw_logo(g, W, H, lt):
 			if lt > 1.9 and shine > 0 and shine < 1:
 				var sx = lerpf(-wsum * 0.7, wsum * 0.7, shine) - (x + ws[i] / 2.0)
 				var gr = g.create_linear_gradient(sx - 70, 0, sx + 70, 0)
-				gr.addColorStop(0, "#ffffff")
-				gr.addColorStop(0.5, "#ffe082")
-				gr.addColorStop(1, "#ffffff")
+				gr.add_color_stop(0, "#ffffff")
+				gr.add_color_stop(0.5, "#ffe082")
+				gr.add_color_stop(1, "#ffffff")
 				g.fill_style = gr
 			else:
 				g.fill_style = "#ffffff"

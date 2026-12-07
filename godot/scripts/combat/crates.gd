@@ -10,7 +10,7 @@ func spawn_crate(anywhere):
 	if Phys.point_in_building(pt.x, pt.y):
 		return
 	var id = U.choice(Weapons.CRATE_POOL)
-	var w = Weapons.WEAPON_BY_ID[id]
+	var w = U.at(Weapons.WEAPON_BY_ID, id)
 	drop_crate(pt.x, pt.y, id, 0 if w.kind == "melee" else ceil(U.gor(w, "ammoPack", 10) * U.rand(0.6, 1.1)), 0)
 
 func update_crates(dt):
@@ -29,7 +29,7 @@ func update_crates(dt):
 				continue
 		if G.player.state != "foot" or U.dist2(c.x, c.y, G.player.x, G.player.y) > 22 * 22:
 			continue
-		var w = Weapons.WEAPON_BY_ID[c.id]
+		var w = U.at(Weapons.WEAPON_BY_ID, c.id)
 		var is_new = Weapons.give_weapon(c.id, c.amount)
 		if is_new:
 			Hud.toast(U.cat("Новое оружие: ", w.name, "!"))
@@ -42,6 +42,7 @@ func update_crates(dt):
 
 func draw_crates():
 	for c in G.crates:
+		if not Cam.on_screen(c.x, c.y, 60): continue
 		if U.g(c, "life") and c.life < 3 and U.jmod(floor(c.life * 6), 2):
 			continue
 		var bob = sin(c.t) * 1.5

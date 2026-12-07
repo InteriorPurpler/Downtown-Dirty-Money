@@ -28,8 +28,8 @@ func draw_pass_card():
 	# фон: виньетка и затемнение (в роликах — размытый кадр)
 	G.ctx.global_alpha = fade * clamp(lt / 0.25, 0, 1)
 	var gr = G.ctx.create_radial_gradient(G.view_w / 2.0, G.view_h / 2.0, min(G.view_w, G.view_h) * 0.2, G.view_w / 2.0, G.view_h / 2.0, max(G.view_w, G.view_h) * 0.75)
-	gr.addColorStop(0, "rgba(5,7,12,0.45)")
-	gr.addColorStop(1, "rgba(0,0,0,0.88)")
+	gr.add_color_stop(0, "rgba(5,7,12,0.45)")
+	gr.add_color_stop(1, "rgba(0,0,0,0.88)")
 	G.ctx.fill_style = gr
 	G.ctx.fill_rect(0, 0, G.view_w, G.view_h)
 	# вспышка-переход
@@ -82,7 +82,7 @@ func draw_pass_card():
 		G.ctx.fill_text(rows[i][0], -280 + dx, y - 4)
 		G.ctx.text_align = "right"
 		G.ctx.font_str = "bold 24px Arial"
-		G.ctx.fill_style = rows[i][2] if rows[i][2] else "#ffffff"
+		G.ctx.fill_style = U.at(rows[i], 2) if U.at(rows[i], 2) else "#ffffff"
 		G.ctx.fill_text(rows[i][1], 280 + dx, y - 4)
 	G.ctx.restore()
 	G.ctx.text_align = "left"

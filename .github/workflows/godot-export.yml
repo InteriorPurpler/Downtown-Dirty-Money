@@ -4,6 +4,14 @@ on:
   push:
     paths: ["godot/**", ".github/workflows/godot-export.yml"]
   workflow_dispatch:
+    inputs:
+      shots:
+        description: "Снять скриншоты автотеста (Xvfb + Mesa) и закоммитить в ветку"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
 
 env:
   GODOT: "4.7.2"
@@ -28,6 +36,22 @@ jobs:
           timeout 25 ../godot-bin --headless --quit-after 600 2>&1 | tee run.log || true
           cat import.log run.log > all.log
           python3 tools/ci_errors.py all.log
+      - name: Автотест (весь сценарий, headless)
+        working-directory: godot
+        run: |
+          timeout 600 ../godot-bin --headless --fixed-fps 30 res://tests/autotest.tscn 2>&1 | tee autotest.log
+          grep -q "ГОТОВО" autotest.log
+          python3 tools/ci_errors.py autotest.log
+      - name: Скриншоты (Xvfb + Mesa)
+        if: ${{ inputs.shots }}
+        working-directory: godot
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-utils libgl1-mesa-dri > /dev/null
+          mkdir -p tests/shots
+          xvfb-run -s "-screen 0 1280x720x24" ../godot-bin --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 30 res://tests/autotest.tscn -- --shots=$PWD/tests/shots 2>&1 | tail -5
+          ls tests/shots
+          cd .. && git config user.name "ci" && git config user.email "ci@users.noreply.github.com"
+          git add godot/tests/shots && git commit -m "CI: скриншоты автотеста [skip ci]" && git push
       - name: Экспорт
         working-directory: godot
         run: |

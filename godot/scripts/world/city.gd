@@ -352,7 +352,7 @@ func gen_block(i: int, j: int, bx: float, by: float) -> void:
 		add_building(kx, ky, kw, kh, { "color": '#eceff1', "hgt": 1, "plain": true, "gasShop": true })
 		var cy := iy + iw * 0.36 if side == 1 else iy + iw * 0.64
 		var cx := bx + BLOCK / 2
-		G.overlays.append({ "kind": 'canopy', "x": cx - 70, "y": cy - 34, "w": 140, "h": 68 })
+		G.overlays.append({ "kind": 'canopy', "x": cx - 70, "y": cy - 34, "w": 140, "h": 68, "a": null, "len": null })
 		for dx in [-38, 38]:
 			for dy in [-12, 12]: add_prop('pump', cx + dx, cy + dy)
 	elif type == 'court':
@@ -365,7 +365,7 @@ func gen_block(i: int, j: int, bx: float, by: float) -> void:
 		var fx := ix + U.rand(10, iw - fw - 10)
 		var fy := iy + U.rand(10, iw - fh - 10)
 		add_building(fx, fy, fw, fh, { "plain": true, "frame": true, "color": '#8d8d8d', "hgt": 2 })
-		G.overlays.append({ "kind": 'crane', "x": fx - 12 if fx + fw + 10 > ix + iw else fx + fw + 12, "y": fy + fh / 2, "a": U.rand(0, TAU), "len": U.rand(120, 170) })
+		G.overlays.append({ "kind": 'crane', "x": fx - 12 if fx + fw + 10 > ix + iw else fx + fw + 12, "y": fy + fh / 2, "a": U.rand(0, TAU), "len": U.rand(120, 170), "w": null, "h": null })
 		for k in 4: add_prop(U.choice(['cone', 'cone', 'trash']), ix + U.rand(10, iw - 10), iy + U.rand(10, iw - 10))
 
 # ================= светофоры =================
@@ -405,7 +405,7 @@ func draw_traffic_lights(layer: int) -> void:
 		var pr = G.tl_map[k]
 		if not pr.alive: continue
 		var tl = pr.tl
-		if absf(tl.hx - vx) > R or absf(tl.hy - vy) > R: continue
+		if not Cam.on_screen(tl.hx, tl.hy, 60): continue
 		var st := tl_state(tl.ix, tl.iy, tl.axis)
 		var col: String = G.TL_COL[st]
 		if layer == 0:

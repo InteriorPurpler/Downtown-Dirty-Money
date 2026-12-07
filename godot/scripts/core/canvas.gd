@@ -27,6 +27,8 @@ class Grad:
 			var v := Vector2(x1 - x0, y1 - y0)
 			var l2 := v.length_squared()
 			t = 0.0 if l2 < 0.000001 else (p - Vector2(x0, y0)).dot(v) / l2
+		return at_t(t)
+	func at_t(t: float) -> Color:
 		if stops.is_empty():
 			return Color(0, 0, 0, 0)
 		if t <= stops[0][0]:
@@ -487,8 +489,55 @@ func _fill_poly(pts: PackedVector2Array, convex: bool, st) -> void:
 	if recording:
 		rec.append({"op": "tri", "p": pts, "i": idx, "c": [c.r, c.g, c.b, c.a]})
 
+# Градиент как текстура (кэш по стопам, режиму и альфе): точнее для многоцветных и намного быстрее,
+# чем считать цвет в каждой вершине.
+static var _gtex := {}
+func _grad_tex(g: Grad, q: float) -> Texture2D:
+	var ga := snappedf(global_alpha, 0.02)
+	var key := "%s|%s|%s|%s|%s" % [g.radial, snappedf(q, 0.01), _cur_comp, ga, g.stops]
+	var tex: Texture2D = _gtex.get(key)
+	if tex: return tex
+	var img: Image
+	if g.radial:
+		var S := 96
+		img = Image.create(S, S, false, Image.FORMAT_RGBA8)
+		var h := S * 0.5
+		var cols := []
+		for i in 129:
+			var d := i / 128.0 * 1.5
+			var c := g.at_t((d - q) / maxf(0.0001, 1.0 - q)); c.a *= ga
+			cols.append(_cc(c))
+		for y in S:
+			for x in S:
+				var d := Vector2(x + 0.5 - h, y + 0.5 - h).length() / h
+				img.set_pixel(x, y, cols[mini(128, int(d / 1.5 * 128.0 + 0.5))])
+	else:
+		img = Image.create(256, 1, false, Image.FORMAT_RGBA8)
+		for x in 256:
+			var c := g.at_t((x + 0.5) / 256.0); c.a *= ga
+			img.set_pixel(x, 0, _cc(c))
+	tex = ImageTexture.create_from_image(img)
+	if _gtex.size() > 400: _gtex.clear()
+	_gtex[key] = tex
+	return tex
+
 func _fill_grad(pts: PackedVector2Array, idx: PackedInt32Array, g: Grad) -> void:
 	var inv := xf.affine_inverse()
+	var concentric := not g.radial or (absf(g.x0 - g.x1) < 0.01 and absf(g.y0 - g.y1) < 0.01 and g.r1 > 0.01)
+	if concentric and _cur_comp != "saturation" and not recording:
+		var UV := PackedVector2Array(); UV.resize(pts.size())
+		var W := PackedColorArray(); W.resize(pts.size()); W.fill(Color.WHITE)
+		var tex: Texture2D
+		if g.radial:
+			tex = _grad_tex(g, g.r0 / g.r1)
+			var c1 := Vector2(g.x1, g.y1); var k := 1.0 / (2.0 * g.r1)
+			for j in pts.size(): UV[j] = (inv * pts[j] - c1) * k + Vector2(0.5, 0.5)
+		else:
+			tex = _grad_tex(g, 0)
+			var v := Vector2(g.x1 - g.x0, g.y1 - g.y0); var l2 := maxf(0.000001, v.length_squared()); var p0 := Vector2(g.x0, g.y0)
+			for j in pts.size(): UV[j] = Vector2((inv * pts[j] - p0).dot(v) / l2, 0.5)
+		RenderingServer.canvas_item_add_triangle_array(_item, idx, pts, W, UV, PackedInt32Array(), PackedFloat32Array(), tex.get_rid())
+		return
 	var P := PackedVector2Array()
 	var C := PackedColorArray()
 	var I := PackedInt32Array()

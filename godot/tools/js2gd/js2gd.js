@@ -19,6 +19,51 @@ for (const [a, b] of PRE) { const k = SRC.split(a).length - 1; if (k !== 1) thro
 const OFF = html.slice(0, m0.index + 8).split('\n').length - 1;
 const comments = [];
 const AST = acorn.parse(SRC, { ecmaVersion: 2022, locations: true, onComment: comments });
+// ---- поля сущностей в массивах (bullets, particles, …): объединение ключей всех литералов и всех чтений ----
+// В JS отсутствующее поле — undefined; в словаре GDScript чтение через точку упадёт, поэтому литералы,
+// которые кладутся в массив, получают полный набор ключей (недостающие = null).
+const ARR_KEYS = {};
+const PUSH_LIT = new Map();   // ObjectExpression -> имя массива
+(function scan(n, env) {
+  if (!n || typeof n.type !== 'string') return;
+  const add = (arr, k) => { (ARR_KEYS[arr] = ARR_KEYS[arr] || new Set()).add(k); };
+  if (n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && !n.callee.computed && /^(push|unshift)$/.test(n.callee.property.name) && n.callee.object.type === 'Identifier') {
+    const arr = n.callee.object.name;
+    for (const a of n.arguments) if (a.type === 'ObjectExpression') {
+      PUSH_LIT.set(a, arr);
+      for (const p of a.properties) if (p.type === 'Property' && !p.computed) add(arr, p.key.type === 'Identifier' ? p.key.name : String(p.key.value));
+    }
+  }
+  let env2 = env;
+  if (n.type === 'ForOfStatement' && n.right.type === 'Identifier' && n.left.type === 'VariableDeclaration' && n.left.declarations[0].id.type === 'Identifier')
+    env2 = Object.assign({}, env, { [n.left.declarations[0].id.name]: n.right.name });
+  if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && n.init && n.init.type === 'MemberExpression' && n.init.computed && n.init.object.type === 'Identifier')
+    env[n.id.name] = n.init.object.name;
+  if (n.type === 'MemberExpression' && !n.computed && n.object.type === 'Identifier' && env[n.object.name]) add(env[n.object.name], n.property.name);
+  for (const k in n) { if (k === 'loc') continue; const v = n[k];
+    if (Array.isArray(v)) v.forEach(x => scan(x, n.type === 'BlockStatement' || /Function/.test(n.type) ? Object.assign({}, env2) : env2));
+    else if (v && typeof v.type === 'string') scan(v, env2); }
+})(AST, {});
+for (const k of Object.keys(ARR_KEYS)) if (![...PUSH_LIT.values()].includes(k)) delete ARR_KEYS[k];
+// поля, которых нет хотя бы в одном литерале своего массива (будут null)
+const NULLABLE = new Set(['pierce', 'z0', 'hitCd', 'crashCd', 'lastPlayerHit', 'aggro', 'burnT', 'stuck', 'downT', 'getUpAt', 'smokeT']);
+for (const [lit, arr] of PUSH_LIT) { const have = new Set(lit.properties.map(p => p.key && (p.key.type === 'Identifier' ? p.key.name : String(p.key.value)))); for (const k of ARR_KEYS[arr]) if (!have.has(k)) NULLABLE.add(k); }
+// ручные модули: дописать недостающие ключи в однострочные литералы G.<массив>.append({ … })
+{
+  const HANDS = ['world/city.gd', 'fx/fx.gd', 'combat/damage.gd', 'physics/phys.gd', 'vehicles/cars.gd', 'ai/traffic.gd', 'ai/police.gd'];
+  const snake = s => s.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
+  for (const f of HANDS) {
+    const fp = ROOT + '/godot/scripts/' + f; let t = fs.readFileSync(fp, 'utf8'), n = 0;
+    t = t.replace(/G\.(\w+)\.append\(\{ (.*) \}\)$/gm, (m, arr, body) => {
+      const js = Object.keys(ARR_KEYS).find(k => snake(k) === arr); if (!js) return m;
+      const have = new Set([...body.matchAll(/"(\w+)":/g)].map(x => x[1]));
+      const miss = [...ARR_KEYS[js]].filter(k => !have.has(k) && !/^(length|push|splice|indexOf|includes|filter)$/.test(k));
+      if (!miss.length) return m; n++;
+      return 'G.' + arr + '.append({ ' + body + ', ' + miss.map(k => JSON.stringify(k) + ': null').join(', ') + ' })';
+    });
+    if (n) { fs.writeFileSync(fp, t); console.log('filled', f, n); }
+  }
+}
 const LN = n => n.loc.start.line + OFF;
 const LE = n => n.loc.end.line + OFF;
 const warns = [];
@@ -111,6 +156,10 @@ const fmtComment = c => c.text.split('\n').map(s => '# ' + s.replace(/^\s*\*?\s?
 // ---------- генератор ----------
 const AUTOLOADS = new Set([...require('fs').readFileSync(__dirname + '/../../project.godot', 'utf8').matchAll(/^(\w+)="\*res:/gm)].map(m => m[1]));
 const CANVAS_OBJ = new Set(['ctx', 'g', 'skidCtx', 'lightCtx']);
+// свойства/методы Canvas2D: всё, к чему обращаются через ctx.* в исходнике
+const CANVAS_PROPS = new Set([...html.matchAll(/\bctx\.([a-zA-Z]+)/g)].map(m => m[1]));
+['clearRect','drawImage','getImageData','putImageData','createLinearGradient','createRadialGradient','setTransform','resetTransform','measureText','fillText','strokeText','roundRect'].forEach(p => CANVAS_PROPS.add(p));
+const isCanvas = (o, p) => o.type === 'Identifier' && CANVAS_OBJ.has(o.name) && (o.name !== 'g' || CANVAS_PROPS.has(p));
 const CANVAS_RENAME = { font: 'font_str', globalCompositeOperation: 'composite' };
 const P = { prim: 100, pow: 90, un: 80, mul: 70, add: 60, shift: 55, band: 50, bxor: 45, bor: 40, cmp: 30, not: 25, and: 20, or: 15, tern: 5, lam: 1 };
 const BINP = { '*': 'mul', '/': 'mul', '%': 'mul', '+': 'add', '-': 'add', '<<': 'shift', '>>': 'shift', '>>>': 'shift', '&': 'band', '^': 'bxor', '|': 'bor', '<': 'cmp', '>': 'cmp', '<=': 'cmp', '>=': 'cmp', '==': 'cmp', '!=': 'cmp', '===': 'cmp', '!==': 'cmp', '**': 'pow', in: 'cmp', instanceof: 'cmp' };
@@ -233,6 +282,11 @@ class Gen {
       else val = this.ex(p.value).s;
       items.push(key + ': ' + val);
     }
+    const arr = PUSH_LIT.get(n);
+    if (arr && !spreads.length) {
+      const have = new Set(n.properties.map(p => p.key && (p.key.type === 'Identifier' ? p.key.name : String(p.key.value))));
+      for (const k of ARR_KEYS[arr]) if (!have.has(k) && !/^(length|push|splice|indexOf|includes|filter)$/.test(k)) items.push(JSON.stringify(k) + ': null');
+    }
     let s = items.length ? '{ ' + items.join(', ') + ' }' : '{}';
     if (spreads.length) s = 'U.merged(' + spreads.join(', ') + ', ' + s + ')';
     return E(s);
@@ -283,6 +337,18 @@ class Gen {
       else if (isInt(n.left)) L = E(n.left.raw + '.0');
       else if (!isNum(n.right) && !isNum(n.left) && !this.floaty(n.left) && !this.floaty(n.right)) R = E('float(' + R.s + ')');
     }
+    // x.f == null / x.f === undefined: поле может отсутствовать → безопасное чтение
+    const isNil = x => (x.type === 'Literal' && x.value === null) || (x.type === 'Identifier' && x.name === 'undefined');
+    const memb = x => x.type === 'MemberExpression' && !x.computed && x.property.type === 'Identifier' && x.property.name !== 'length' && !this.isModuleObj(x.object) && !(x.object.type === 'Identifier' && GLOBAL[x.object.name] && !this.lookup(x.object.name) && x.object.name !== 'player');
+    if (/^[!=]==?$/.test(op) && (isNil(n.left) || isNil(n.right))) {
+      const m = isNil(n.left) ? n.right : n.left;
+      if (memb(m)) { const v = 'U.g(' + this.ex(m.object).s + ', ' + JSON.stringify(m.property.name) + ')'; if (isNil(n.left)) R = E(v); else L = E(v); }
+    }
+    // сравнение поля, которое у части записей отсутствует (null): в JS undefined > 0 → false
+    if (/^[<>]=?$/.test(op)) {
+      if (memb(n.left) && NULLABLE.has(n.left.property.name)) L = E('U.nn(' + L.s + ')');
+      if (memb(n.right) && NULLABLE.has(n.right.property.name)) R = E('U.nn(' + R.s + ')');
+    }
     let o = op === '===' ? '==' : op === '!==' ? '!=' : op;
     // сравнение — неассоциативно: оборачиваем
     const lmin = BINP[op] === 'cmp' ? P.cmp + 1 : pp, rmin = pp + 1;
@@ -330,7 +396,17 @@ class Gen {
   xMemberExpression(n, ctx) {
     const o = n.object;
     if (n.computed && o.type === 'Identifier' && o.name === 'keys' && !this.lookup('keys')) return E('Inp.key(' + this.ex(n.property).s + ')');
-    if (n.computed) return E(par(this.ex(o), P.prim) + '[' + this.idx(n.property) + ']');
+    if (n.computed) {
+      const k = n.property;
+      // чтение по нечисловому ключу: в JS отсутствующий ключ → undefined, в GDScript — ошибка
+      const numeric = ctx !== 'test' && ((k.type === 'Literal' && typeof k.value === 'number') || (k.type === 'BinaryExpression' && !/^[+-]$/.test(k.operator)) || k.type === 'UpdateExpression' ||
+        (k.type === 'Identifier' && /^(i|j|k|n|m|q|ii|jj|idx|cur|seg|lane|row|col|si|li|wi|ci|pi|bi|ni|f|frame|ix|iy|gx|gy|cx|cy|tx|ty)$/.test(k.name)) ||
+        (k.type === 'CallExpression' && k.callee.type === 'MemberExpression' && k.callee.object.name === 'Math') ||
+        (k.type === 'CallExpression' && k.callee.type === 'Identifier' && /^(randi|repRank)$/.test(k.callee.name)) ||
+        (k.type === 'MemberExpression' && !k.computed && /^(ch|i|idx|seg|lane|stage|cp)$/.test(k.property.name)));
+      if (!this.lval && !numeric) return E('U.at(' + this.ex(o).s + ', ' + this.ex(k).s + ')');
+      return E(par(this.ex(o), P.prim) + '[' + this.idx(k) + ']');
+    }
     const p = n.property.name;
     if (o.type === 'Identifier' && !this.lookup(o.name)) {
       if (o.name === 'Math') { const M = { PI: 'PI', E: 'exp(1.0)', SQRT2: 'sqrt(2.0)', LN2: 'log(2.0)' }; return E(M[p] || (warn(n, 'Math.' + p), p)); }
@@ -339,7 +415,7 @@ class Gen {
     }
     if (p === 'length') return E('len(' + this.ex(o).s + ')');
     let os = par(this.ex(o), P.prim);
-    if (o.type === 'Identifier' && CANVAS_OBJ.has(o.name)) return E(os + '.' + (CANVAS_RENAME[p] || toSnake(p)));
+    if (isCanvas(o, p)) return E(os + '.' + (CANVAS_RENAME[p] || toSnake(p)));
     const entObj = ENT_FIELDS.has(p) && /^(G\.player|p|q|c|c2|car|ped|o|b|pr|victim|driver|cop|pc|other|v|t|tgt|a|bb|prop|crew|g|gg|occ)(\.car)?$/.test(this.ex(o).s);
     if (ctx === 'test' && !entObj && !this.isModuleObj(o) && !(o.type === 'Identifier' && GLOBAL[o.name] && GLOBAL[o.name].kind === 'func'))
       return E('U.g(' + this.ex(o).s + ', ' + JSON.stringify(p) + ')');
@@ -450,7 +526,7 @@ class Gen {
         return E(on + '.' + p + '(' + args().join(', ') + ')');
       }
       const os = par(this.ex(o), P.prim);
-      if (o.type === 'Identifier' && CANVAS_OBJ.has(o.name)) {
+      if (isCanvas(o, p)) {
         if (p === 'measureText') return E(os + '.measure_text(' + args().join(', ') + ')'); // .width — убирается ниже
         if (p === 'drawImage') { const src = A[0].type === 'Identifier' ? A[0].name : ''; return E(os + '.draw_layer(' + this.ex(A[0]).s + ')'); }
         return E(os + '.' + toSnake(p) + '(' + args().join(', ') + ')');
@@ -480,6 +556,7 @@ class Gen {
         case 'every': return E(os + '.all(' + cb(0) + ')');
         case 'find': return E('U.find(' + this.ex(o).s + ', ' + cb(0) + ')');
         case 'findIndex': return E('U.find_index(' + this.ex(o).s + ', ' + cb(0) + ')');
+        case 'reduce': if (A[0].params && A[0].params.length > 2) return E('U.reduce_i(' + this.ex(o).s + ', ' + cb(0) + ', ' + this.ex(A[1]).s + ')');
         case 'reduce': return E(os + '.reduce(' + cb(0) + (A[1] ? ', ' + this.ex(A[1]).s : '') + ')');
         case 'sort': if (!A.length) return E(os + '.sort()'); return E('U.sorted(' + this.ex(o).s + ', ' + cb(0) + ')');
         case 'reverse': return E('U.reversed(' + this.ex(o).s + ')');
@@ -506,7 +583,11 @@ class Gen {
   }
   // ---- присваивание ----
   target(n) {
-    if (n.type === 'MemberExpression' && !n.computed && n.object.type === 'Identifier' && CANVAS_OBJ.has(n.object.name))
+    if (n.type === 'MemberExpression' && n.computed) {
+      const o = this.ex(n.object), k = this.idx(n.property);
+      return par(o, P.prim) + '[' + k + ']';
+    }
+    if (n.type === 'MemberExpression' && !n.computed && isCanvas(n.object, n.property.name))
       return this.ex(n.object).s + '.' + (CANVAS_RENAME[n.property.name] || toSnake(n.property.name));
     if (n.type === 'MemberExpression' && !n.computed && n.property.name === 'length') { warn(n, 'assign length'); return this.ex(n.object).s + '.length'; }
     return this.ex(n).s;
@@ -886,6 +967,23 @@ for (const [name, M] of Object.entries(mods)) {
   fs.mkdirSync(require('path').dirname(outPath), { recursive: true });
   let text = G.lines.join('\n').replace(/\n{3,}/g, '\n\n') + '\n';
   text = text.replace(/\n(\t+) +(?=\S)/g, '\n$1');   // после многострочной лямбды: без смеси табов и пробелов
+  text = text.replace(/\.addColorStop\(/g, '.add_color_stop(').replace(/\.toLowerCase\(\)/g, '.to_lower()');
+  // таблицы данных: добавить отсутствующие поля (null), чтобы w.tracer и т.п. читались как undefined в JS
+  const FILL = { 'WEAPONS': 'WEAPONS, GEAR', 'GW': 'GW', 'GANGS': 'GANGS', 'SCENE_THEME': 'SCENE_THEME', 'CONTACTS': 'CONTACTS', 'STORY': 'STORY, STORY.map(func(d): return d.o)' };
+  for (const [v, list] of Object.entries(FILL)) {
+    const re = new RegExp('^(var ' + (v === 'WEAPONS' ? 'GEAR' : v) + ' = .*)$', 'm');
+    if (re.test(text)) text = text.replace(re, '$1\nvar _filled_' + v + ' = U.fill_keys([' + list + '])');
+  }
+  // отсечение невидимого и пространственная сетка (в браузере дешевле нарисовать всё, в GDScript — нет)
+  text = text.replace(/^(\t+)for bd in G\.buildings:$/m, '$1for bd in Phys.near_buildings(b.x, b.y):');
+  text = text.replace(/^(\t)for c in G\.cars:\n\t\tdraw_car\(c\)$/m, '$1for c in G.cars:\n\t\tif Cam.on_screen(c.x, c.y, 90): draw_car(c)');
+  text = text.replace(/^(\t)for p in G\.peds:\n\t\tPeople\.draw_ped\(p\)$/m, '$1for p in G.peds:\n\t\tif Cam.on_screen(p.x, p.y, 70): People.draw_ped(p)');
+  text = text.replace(/^(\t)for pt in G\.car_parts:\n/m, '$1for pt in G.car_parts:\n\t\tif not Cam.on_screen(pt.x, pt.y, 60): continue\n');
+  text = text.replace(/^(\t)for m in G\.pickups:\n/m, '$1for m in G.pickups:\n\t\tif not Cam.on_screen(m.x, m.y, 40): continue\n');
+  text = text.replace(/^(\t)for c in G\.crates:\n/m, '$1for c in G.crates:\n\t\tif not Cam.on_screen(c.x, c.y, 60): continue\n');
+  text = text.replace('if not p.alive or abs(p.x - vx) > R or abs(p.y - vy) > R:', 'if not p.alive or not Cam.on_screen(p.x, p.y, 120):');
+  // особые здания (гараж, банк) — сущности Bld, как остальные дома
+  text = text.replace(/^(\t\tvar [gb] = )(\{ "x": .*"(?:garageB|bankB)": true \})$/gm, '$1Ent.Bld.new().fill($2)');
   text = text.replace(/\bpose\.after\(\)/g, 'pose.after.call()');
   text = text.replace(/(U\.later\([^\n]*?func\(\)): return /g, '$1: ');           // колбэк таймера ничего не возвращает
   text = text.replace(/\.measure_text\(((?:[^()]|\([^()]*\))*)\)\.width/g, '.measure_text($1)');   // C2D.measure_text сразу даёт ширину

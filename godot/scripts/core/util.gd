@@ -137,8 +137,21 @@ static func entries(o) -> Array:
 
 ## Object.assign(a, b, …)
 static func assign(a, ...rest: Array):
+	# Object.assign({}, сущность, …) — копия сущности: отсутствующие поля должны читаться как null
+	if a is Dictionary and a.is_empty() and rest.size() > 0 and rest[0] is Obj: a = Obj.new()
 	for b in rest:
 		if b == null: continue
+		if b is Object:
+			# копия сущности (Obj): объявленные поля + динамические
+			for pr in b.get_property_list():
+				if pr.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not str(pr.name).begins_with("_"):
+					if a is Dictionary: a[pr.name] = b.get(pr.name)
+					else: a.set(pr.name, b.get(pr.name))
+			if "_dyn" in b:
+				for k in b._dyn:
+					if a is Dictionary: a[k] = b._dyn[k]
+					else: a.set(k, b._dyn[k])
+			continue
 		for k in b:
 			if a is Dictionary: a[k] = b[k]
 			else: a.set(k, b[k])
@@ -233,3 +246,41 @@ static func num(v) -> float:
 	var s := str(v).strip_edges()
 	if s == "": return 0.0
 	return s.to_float() if s.is_valid_float() else 0.0
+
+## Для каждой коллекции словарей (массив или словарь словарей) дописывает недостающие ключи со значением null —
+## так поля, которых нет у части записей, читаются как undefined в JS, а не падают.
+static func fill_keys(colls: Array) -> bool:
+	for coll in colls:
+		var items: Array = coll.values() if coll is Dictionary else coll
+		var all := {}
+		for d in items:
+			if d is Dictionary:
+				for k in d: all[k] = true
+		for d in items:
+			if d is Dictionary:
+				for k in all:
+					if not d.has(k): d[k] = null
+	return true
+
+## obj[key] для чтения: отсутствующий ключ / индекс вне массива → null (как undefined в JS)
+static func at(o, k):
+	if o is Dictionary: return o.get(k)
+	if o is Array:
+		var i := int(k)
+		return o[i] if i >= 0 and i < o.size() else null
+	if o is String:
+		var i := int(k)
+		return o[i] if i >= 0 and i < o.length() else null
+	if o is Object: return o.get(k)
+	if o == null: push_error("U.at: чтение [%s] у null" % [k])
+	return null
+
+## arr.reduce((acc, x, i) => …, init) — с индексом
+static func reduce_i(arr: Array, fn: Callable, init):
+	var acc = init
+	for i in arr.size(): acc = fn.call(acc, arr[i], i)
+	return acc
+
+## число для сравнения: null → NAN (в JS undefined < x и undefined > x оба ложны)
+static func nn(v) -> float:
+	return NAN if v == null else float(v)

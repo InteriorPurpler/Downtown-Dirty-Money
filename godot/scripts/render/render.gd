@@ -7,7 +7,7 @@ func draw_props():
 	var vy = G.cam.y + G.view_h / 2.0
 	var R = max(G.view_w, G.view_h) / float(min(1, G.cam.zoom)) * 0.75 + 40
 	for p in G.props:
-		if not p.alive or abs(p.x - vx) > R or abs(p.y - vy) > R:
+		if not p.alive or not Cam.on_screen(p.x, p.y, 120):
 			continue
 		G.ctx.save()
 		G.ctx.translate(p.x, p.y)
@@ -460,7 +460,7 @@ func draw_car(c):
 		G.ctx.fill()
 	# двери: открытая при посадке, болтающаяся на петле или оторванная (пустой проём)
 	for sd in [-1, 1]:
-		var st = dm.doors[sd].st if dm else "ok"
+		var st = U.at(dm.doors, sd).st if dm else "ok"
 		var anim_a = c.door * 1.05 if c.door > 0.01 and (c.doorSide if c.doorSide else -1) == sd else 0
 		if st == "off":
 			var x0 = -c.len * 0.13
@@ -479,7 +479,7 @@ func draw_car(c):
 			G.ctx.fill_rect(x1 - 1.5, y + (0 if sd < 0 else 2.5), 1.5, 2)
 			G.ctx.fill_rect(x1 - 1.5, y + (2.5 if sd < 0 else 0), 1.5, 1.5)  # петли
 		elif st == "hang" or anim_a > 0:
-			CarDraw.draw_door_leaf(c, sd, max(anim_a, dm.doors[sd].a if st == "hang" else 0), body)
+			CarDraw.draw_door_leaf(c, sd, max(anim_a, U.at(dm.doors, sd).a if st == "hang" else 0), body)
 	if c.type == "taxi" and not c.wrecked:
 		G.ctx.fill_style = "#111111"
 		G.ctx.fill_rect(-c.len * 0.24, -2, c.len * 0.42, 4)
@@ -523,11 +523,12 @@ func draw_car(c):
 		lamp.call(-c.len / 2.0, c.wid / 2.0 - 8, tl, null, D[12] if D else 0, -1)
 	if dm and U.g(dm, "bumperFOff"):
 		G.ctx.fill_style = "#2b2b2b"
-		G.ctx.fill_rect(c.len / 2.0 - 2 - (dm.dent[2] if dm.dent[2] else 0), -c.wid * 0.3, 1.5, c.wid * 0.6)
+		G.ctx.fill_rect(c.len / 2.0 - 2 - (U.at(dm.dent, 2) if U.at(dm.dent, 2) else 0), -c.wid * 0.3, 1.5, c.wid * 0.6)
 	G.ctx.restore()
 
 func draw_car_parts():
 	for pt in G.car_parts:
+		if not Cam.on_screen(pt.x, pt.y, 60): continue
 		G.ctx.save()
 		G.ctx.translate(pt.x, pt.y)
 		G.ctx.rotate(pt.a)
@@ -574,6 +575,7 @@ func draw_car_parts():
 
 func draw_pickups():
 	for m in G.pickups:
+		if not Cam.on_screen(m.x, m.y, 40): continue
 		G.ctx.save()
 		G.ctx.translate(m.x, m.y + sin(m.t) * 2)
 		G.ctx.rotate(sin(m.t * 0.7) * 0.3)
@@ -695,10 +697,10 @@ func render():
 	if G.player.state == "dead":
 		People.draw_downed_ped(G.player)
 	for c in G.cars:
-		draw_car(c)
+		if Cam.on_screen(c.x, c.y, 90): draw_car(c)
 	WeaponDraw.draw_drive_by()
 	for p in G.peds:
-		People.draw_ped(p)
+		if Cam.on_screen(p.x, p.y, 70): People.draw_ped(p)
 	if G.player.state == "foot" or G.player.state == "arrested":
 		People.draw_player()
 	WeaponDraw.draw_laser()

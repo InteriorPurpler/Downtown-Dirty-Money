@@ -15,7 +15,7 @@ var splashes = []
 
 func update_cars(dt):
 	for c in G.cars:
-		if c.hitCd > 0:
+		if U.nn(c.hitCd) > 0:
 			c.hitCd -= dt
 		if c.dmg:
 			Damage.update_car_damage(c, dt)
@@ -229,11 +229,11 @@ func collect_lights():
 		if not p.alive or not in_view(p.x, p.y, 140):
 			continue
 		if p.type == "lamp":
-			L.append({ "x": p.x, "y": p.y, "r": 96 * wet, "a": 0.92, "col": "255,206,130", "glow": 0.22 })
+			L.append({ "x": p.x, "y": p.y, "r": 96 * wet, "a": 0.92, "col": "255,206,130", "glow": 0.22, "cone": null })
 		elif p.type == "tlight":
-			L.append({ "x": p.x, "y": p.y, "r": 34, "a": 0.6 })
+			L.append({ "x": p.x, "y": p.y, "r": 34, "a": 0.6, "col": null, "glow": null, "cone": null })
 		elif p.type == "pump":
-			L.append({ "x": p.x, "y": p.y, "r": 60, "a": 0.7, "col": "220,240,255", "glow": 0.1 })
+			L.append({ "x": p.x, "y": p.y, "r": 60, "a": 0.7, "col": "220,240,255", "glow": 0.1, "cone": null })
 	for c in G.cars:
 		if c.wrecked or not in_view(c.x, c.y, 220):
 			continue
@@ -241,49 +241,50 @@ func collect_lights():
 		if driven:
 			var D = c.dmg.dent if c.dmg else null
 			for sd in [-1, 1]:
-				if D and D[0 if sd < 0 else 4] > 3:
+				if D and U.at(D, 0 if sd < 0 else 4) > 3:
 					continue  # фара разбита
 				var f = Phys.car_local(c, c.len / 2.0, sd * c.wid * 0.3)
 				L.append({ "x": f.x, "y": f.y, "r": 175, "a": 0.85, "col": "255,245,200", "glow": 0.07, "cone": { "ang": c.angle + sd * 0.06, "spread": 0.36 } })
 			var b = Phys.car_local(c, -c.len / 2.0, 0)
-			L.append({ "x": b.x, "y": b.y, "r": 40 if c.brakeLight else 26, "a": 0.55, "col": "255,30,30", "glow": 0.4 if c.brakeLight else 0.22 })
+			L.append({ "x": b.x, "y": b.y, "r": 40 if c.brakeLight else 26, "a": 0.55, "col": "255,30,30", "glow": 0.4 if c.brakeLight else 0.22, "cone": null })
 		if c.type == "police" and (c.ai == "cop" or c.driver == G.player) or c.ambulance:
 			var ph = U.jmod(floor(G.time * 5 + (c.lightPhase if c.lightPhase else 0)), 2)
-			L.append({ "x": c.x, "y": c.y, "r": 105, "a": 0.7, "col": "60,120,255" if ph else "255,40,40", "glow": 0.42 })
+			L.append({ "x": c.x, "y": c.y, "r": 105, "a": 0.7, "col": "60,120,255" if ph else "255,40,40", "glow": 0.42, "cone": null })
 	for f in G.fires:
 		if in_view(f.x, f.y, 100):
-			L.append({ "x": f.x, "y": f.y, "r": (U.g(f, "r") if U.g(f, "r") else 30) * 3, "a": 0.85, "col": "255,140,50", "glow": 0.35 * clamp(f.t / float(max(U.gor(f, "max", 1), 0.01)), 0.3, 1) })
+			L.append({ "x": f.x, "y": f.y, "r": (U.g(f, "r") if U.g(f, "r") else 30) * 3, "a": 0.85, "col": "255,140,50", "glow": 0.35 * clamp(f.t / float(max(U.gor(f, "max", 1), 0.01)), 0.3, 1), "cone": null })
 	var pc = 0
 	for p in G.particles:
 		if pc > 50:
 			break
 		if (p.type == "fire" or p.type == "flash") and in_view(p.x, p.y, 60):
 			pc += 1
-			L.append({ "x": p.x, "y": p.y, "r": p.size * (9 if p.type == "flash" else 5), "a": 0.8 * (1 - p.life / float(p.maxLife)), "col": "255,230,160" if p.type == "flash" else "255,130,40", "glow": 0.25 * (1 - p.life / float(p.maxLife)) })
+			L.append({ "x": p.x, "y": p.y, "r": p.size * (9 if p.type == "flash" else 5), "a": 0.8 * (1 - p.life / float(p.maxLife)), "col": "255,230,160" if p.type == "flash" else "255,130,40", "glow": 0.25 * (1 - p.life / float(p.maxLife)), "cone": null })
 		elif p.type == "ring":
 			pc += 1
-			L.append({ "x": p.x, "y": p.y, "r": U.gor(p, "maxR", 120) * 1.4, "a": 0.9 * (1 - p.life / float(p.maxLife)), "col": "255,160,60", "glow": 0.5 * (1 - p.life / float(p.maxLife)) })
+			L.append({ "x": p.x, "y": p.y, "r": U.gor(p, "maxR", 120) * 1.4, "a": 0.9 * (1 - p.life / float(p.maxLife)), "col": "255,160,60", "glow": 0.5 * (1 - p.life / float(p.maxLife)), "cone": null })
 	for f in G.flames:
 		if in_view(f.x, f.y, 40):
-			L.append({ "x": f.x, "y": f.y, "r": 40, "a": 0.5, "col": "255,150,40", "glow": 0.12 })
+			L.append({ "x": f.x, "y": f.y, "r": 40, "a": 0.5, "col": "255,150,40", "glow": 0.12, "cone": null })
 	for m in G.pickups:
+		if not Cam.on_screen(m.x, m.y, 40): continue
 		if in_view(m.x, m.y, 20):
-			L.append({ "x": m.x, "y": m.y, "r": 22, "a": 0.5, "col": "120,255,120", "glow": 0.25 })
+			L.append({ "x": m.x, "y": m.y, "r": 22, "a": 0.5, "col": "120,255,120", "glow": 0.25, "cone": null })
 	# вывески особых зданий
 	if G.shop:
-		L.append({ "x": G.shop.doorX, "y": G.shop.y + 40, "r": 120, "a": 0.6, "col": "255,60,60", "glow": 0.3 * nk })
+		L.append({ "x": G.shop.doorX, "y": G.shop.y + 40, "r": 120, "a": 0.6, "col": "255,60,60", "glow": 0.3 * nk, "cone": null })
 	if G.hospital:
-		L.append({ "x": G.hospital.doorX, "y": G.hospital.doorY - 18, "r": 110, "a": 0.65, "col": "255,80,80", "glow": 0.22 })
+		L.append({ "x": G.hospital.doorX, "y": G.hospital.doorY - 18, "r": 110, "a": 0.65, "col": "255,80,80", "glow": 0.22, "cone": null })
 	if G.station:
-		L.append({ "x": G.station.doorX, "y": G.station.doorY + 18, "r": 110, "a": 0.65, "col": "70,140,255", "glow": 0.25 })
+		L.append({ "x": G.station.doorX, "y": G.station.doorY + 18, "r": 110, "a": 0.65, "col": "70,140,255", "glow": 0.25, "cone": null })
 	if U.js_typeof(G.garage) != "undefined" and G.garage:
-		L.append({ "x": G.garage.doorX, "y": G.garage.doorY + 16, "r": 130, "a": 0.7, "col": "255,160,50", "glow": 0.28 })
+		L.append({ "x": G.garage.doorX, "y": G.garage.doorY + 16, "r": 130, "a": 0.7, "col": "255,160,50", "glow": 0.28, "cone": null })
 	if U.js_typeof(G.bank) != "undefined" and G.bank:
-		L.append({ "x": G.bank.doorX, "y": G.bank.doorY + 16, "r": 120, "a": 0.65, "col": "255,215,120", "glow": 0.25 })
+		L.append({ "x": G.bank.doorX, "y": G.bank.doorY + 16, "r": 120, "a": 0.65, "col": "255,215,120", "glow": 0.25, "cone": null })
 	if U.js_typeof(MissionDraw.mission_lights) == "function":
 		MissionDraw.mission_lights(L)
 	# вокруг героя немного видно всегда
-	L.append({ "x": G.player.x, "y": G.player.y, "r": 95, "a": 0.4 })
+	L.append({ "x": G.player.x, "y": G.player.y, "r": 95, "a": 0.4, "col": null, "glow": null, "cone": null })
 	return L
 
 func punch_light(g, l, alpha_mul):
@@ -293,9 +294,9 @@ func punch_light(g, l, alpha_mul):
 		g.translate(l.x, l.y)
 		g.rotate(l.cone.ang)
 		var gr = g.create_radial_gradient(0, 0, 3, 0, 0, l.r)
-		gr.addColorStop(0, U.cat("rgba(0,0,0,", a, ")"))
-		gr.addColorStop(0.55, U.cat("rgba(0,0,0,", a * 0.55, ")"))
-		gr.addColorStop(1, "rgba(0,0,0,0)")
+		gr.add_color_stop(0, U.cat("rgba(0,0,0,", a, ")"))
+		gr.add_color_stop(0.55, U.cat("rgba(0,0,0,", a * 0.55, ")"))
+		gr.add_color_stop(1, "rgba(0,0,0,0)")
 		g.fill_style = gr
 		g.begin_path()
 		g.move_to(0, -3)
@@ -307,9 +308,9 @@ func punch_light(g, l, alpha_mul):
 		g.restore()
 	else:
 		var gr = g.create_radial_gradient(l.x, l.y, 0, l.x, l.y, l.r)
-		gr.addColorStop(0, U.cat("rgba(0,0,0,", a, ")"))
-		gr.addColorStop(0.5, U.cat("rgba(0,0,0,", a * 0.6, ")"))
-		gr.addColorStop(1, "rgba(0,0,0,0)")
+		gr.add_color_stop(0, U.cat("rgba(0,0,0,", a, ")"))
+		gr.add_color_stop(0.5, U.cat("rgba(0,0,0,", a * 0.6, ")"))
+		gr.add_color_stop(1, "rgba(0,0,0,0)")
 		g.fill_style = gr
 		g.fill_rect(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2)
 
@@ -324,8 +325,8 @@ func glow_light(l, k):
 		G.ctx.translate(l.x, l.y)
 		G.ctx.rotate(l.cone.ang)
 		var gr = G.ctx.create_radial_gradient(0, 0, 2, 0, 0, l.r)
-		gr.addColorStop(0, U.cat("rgba(", l.col, ",", a, ")"))
-		gr.addColorStop(1, U.cat("rgba(", l.col, ",0)"))
+		gr.add_color_stop(0, U.cat("rgba(", l.col, ",", a, ")"))
+		gr.add_color_stop(1, U.cat("rgba(", l.col, ",0)"))
 		G.ctx.fill_style = gr
 		G.ctx.begin_path()
 		G.ctx.move_to(0, -3)
@@ -338,8 +339,8 @@ func glow_light(l, k):
 	else:
 		var r = l.r * 0.75
 		var gr = G.ctx.create_radial_gradient(l.x, l.y, 0, l.x, l.y, r)
-		gr.addColorStop(0, U.cat("rgba(", l.col, ",", a, ")"))
-		gr.addColorStop(1, U.cat("rgba(", l.col, ",0)"))
+		gr.add_color_stop(0, U.cat("rgba(", l.col, ",", a, ")"))
+		gr.add_color_stop(1, U.cat("rgba(", l.col, ",0)"))
 		G.ctx.fill_style = gr
 		G.ctx.fill_rect(l.x - r, l.y - r, r * 2, r * 2)
 
@@ -463,7 +464,7 @@ func siren_voices():
 			continue
 		var d = U.hyp(c.x - G.player.x, c.y - G.player.y)
 		if d < 1000:
-			list.append({ "c": c, "d": d })
+			list.append({ "c": c, "d": d, "id": null, "kind": null })
 	list.sort_custom(func(a, b): return a.d - b.d < 0)
 	for _e in U.slice(list, 0, 2):
 		var c = _e.c
@@ -471,7 +472,7 @@ func siren_voices():
 		var ux = (G.player.x - c.x) / float(d if d else 1)
 		var uy = (G.player.y - c.y) / float(d if d else 1)
 		var vr = (c.vx - lvx) * ux + (c.vy - lvy) * uy  # скорость сближения (+ — едет к нам)
-		out.append({ "dop": clamp(1500.0 / (1500 - vr), 0.72, 1.4), "g": pow(clamp(1 - d / 1000.0, 0, 1), 1.4), "pan": clamp((c.x - G.player.x) / 520.0, -1, 1) * 0.85 })
+		out.append({ "dop": clamp(1500.0 / (1500 - vr), 0.72, 1.4), "g": pow(clamp(1 - d / 1000.0, 0, 1), 1.4), "pan": clamp((c.x - G.player.x) / 520.0, -1, 1) * 0.85, "att": null, "def": null, "from": null, "cell": null })
 	return out
 
 # ---------- вручную: замена DOM / браузерных API ----------

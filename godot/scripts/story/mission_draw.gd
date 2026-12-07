@@ -3,7 +3,7 @@ extends Node
 
 # ---------- рисование: маркеры, маршрут, HUD, диалоги ----------
 func marker_col():
-	return Story.mission.target.col if Story.mission and U.g(Story.mission, "target") else Story.CONTACTS[Story.STORY[Story.story.ch].giver].col if Story.story.ch < len(Story.STORY) else "#ffffff"
+	return Story.mission.target.col if Story.mission and U.g(Story.mission, "target") else U.at(Story.CONTACTS, Story.STORY[Story.story.ch].giver).col if Story.story.ch < len(Story.STORY) else "#ffffff"
 
 func draw_route():
 	if len(Story.route_pts) < 2:
@@ -177,7 +177,7 @@ func draw_mission_world():
 					G.ctx.fill()
 	elif Story.story.ch < len(Story.STORY) and G.game_state == "playing":
 		var def = Story.STORY[Story.story.ch]
-		var C = Story.CONTACTS[def.giver]
+		var C = U.at(Story.CONTACTS, def.giver)
 		var cp = Special.contact_pos(def.giver)
 		draw_ground_marker(cp.x, cp.y, 30, C.col, C.letter, U.cat(C.name, ": «", def.title, "»"))
 
@@ -185,13 +185,13 @@ func mission_lights(L):
 	var T = Story.mission_target_pos()
 	if not T:
 		return
-	L.append({ "x": T.x, "y": T.y, "r": 80, "a": 0.75, "col": U.slice(U.hex_a(marker_col(), 1), 5, -3), "glow": 0.14 })
+	L.append({ "x": T.x, "y": T.y, "r": 80, "a": 0.75, "col": U.slice(U.hex_a(marker_col(), 1), 5, -3), "glow": 0.14, "cone": null })
 
 func mission_marks():
 	var T = Story.mission_target_pos()
 	if not T:
 		return []
-	var icon = (str(Story.mission.target.num) if U.g(Story.mission, "target") and Story.mission.target.icon == "cp" else Story.mission.target.icon if U.g(Story.mission, "target") else "flag") if Story.mission else Story.CONTACTS[Story.STORY[Story.story.ch].giver].letter
+	var icon = (str(Story.mission.target.num) if U.g(Story.mission, "target") and Story.mission.target.icon == "cp" else Story.mission.target.icon if U.g(Story.mission, "target") else "flag") if Story.mission else U.at(Story.CONTACTS, Story.STORY[Story.story.ch].giver).letter
 	return [{ "x": T.x, "y": T.y, "kind": "mission", "col": marker_col(), "icon": icon }]
 
 func draw_edge_mission(m, px, py, a, cy):
@@ -222,25 +222,25 @@ func draw_edge_mission(m, px, py, a, cy):
 func draw_mission_hud():
 	# ранг/репутация под панелью денег
 	var rk = Story.rep_rank()
-	var nx = Story.REP_RANKS[rk + 1]
+	var nx = U.at(Story.REP_RANKS, rk + 1)
 	G.ctx.fill_style = "rgba(0,0,0,0.45)"
 	G.ctx.rr(10, 154, 190, 22, 8)
 	G.ctx.fill()
 	G.ctx.font_str = "bold 11px Arial"
 	G.ctx.text_align = "left"
 	G.ctx.fill_style = "#ffd54f"
-	G.ctx.fill_text(U.cat("★ ", Story.REP_RANKS[rk][1]), 18, 169)
+	G.ctx.fill_text(U.cat("★ ", U.at(Story.REP_RANKS, rk)[1]), 18, 169)
 	G.ctx.text_align = "right"
 	G.ctx.fill_style = "#cfd8dc"
 	G.ctx.fill_text(U.cat(Story.story.rep, U.cat(" / ", nx[0]) if nx else "", " реп."), 192, 169)
 	if nx:
 		G.ctx.fill_style = "rgba(255,213,79,0.5)"
-		G.ctx.fill_rect(18, 172, 174 * clamp((Story.story.rep - Story.REP_RANKS[rk][0]) / float(nx[0] - Story.REP_RANKS[rk][0]), 0, 1), 2)
+		G.ctx.fill_rect(18, 172, 174 * clamp((Story.story.rep - U.at(Story.REP_RANKS, rk)[0]) / float(nx[0] - U.at(Story.REP_RANKS, rk)[0]), 0, 1), 2)
 	G.ctx.text_align = "left"
 	World.draw_clock_hud()
 	# задание
 	if Story.mission:
-		var C = Story.CONTACTS[Story.mission.giver]
+		var C = U.at(Story.CONTACTS, Story.mission.giver)
 		var y = 62 if G.combo.mult > 1 and G.combo.timer > 0 else 14
 		G.ctx.font_str = "bold 15px Arial"
 		var ow = G.ctx.measure_text(Story.mission.obj)
@@ -289,7 +289,7 @@ func draw_mission_hud():
 			G.ctx.restore()
 	# входящий звонок
 	if U.g(Story.phone, "ring"):
-		var C = Story.CONTACTS[Story.phone.ring.from]
+		var C = U.at(Story.CONTACTS, Story.phone.ring.from)
 		var w = 300
 		var x = G.view_w - w - 14
 		var y = 88
@@ -415,7 +415,7 @@ func draw_dialog():
 		return
 	Story.dialog.t += 1 / 60.0
 	var L = Story.dialog.lines[Story.dialog.i]
-	var C = Story.CONTACTS[L[0]]
+	var C = U.at(Story.CONTACTS, L[0])
 	var bar = min(70, G.view_h * 0.1)
 	G.ctx.fill_style = "#000"
 	G.ctx.fill_rect(0, 0, G.view_w, bar)
@@ -452,7 +452,7 @@ func draw_dialog():
 	var ly = y + 54
 	for wd in words:
 		var t = U.cat(line, " ", wd) if line else wd
-		if G.ctx.measure_text(t) > max_w:
+		if U.nn(G.ctx.measure_text(t)) > max_w:
 			G.ctx.fill_text(line, x + 124, ly)
 			line = wd
 			ly += 21

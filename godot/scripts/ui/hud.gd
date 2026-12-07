@@ -18,7 +18,7 @@ func draw_weapon_hud():
 	G.ctx.fill_text(w.name, x + 10, y + 51)
 	G.ctx.text_align = "right"
 	G.ctx.font_str = "bold 22px Arial"
-	var am = G.player.ammo[w.id]
+	var am = U.at(G.player.ammo, w.id)
 	if w.kind == "melee":
 		G.ctx.fill_style = "rgba(255,255,255,0.5)"
 		G.ctx.fill_text("∞", x + 180, y + 32)
@@ -54,7 +54,7 @@ func draw_weapon_hud():
 			G.ctx.fill_style = "#fff"
 			G.ctx.font_str = "bold 10px Arial"
 			G.ctx.text_align = "center"
-			G.ctx.fill_text("∞" if it.kind == "melee" else str(G.player.ammo[it.id]), sx + cw / 2.0, sy + ch - 5)
+			G.ctx.fill_text("∞" if it.kind == "melee" else str(U.at(G.player.ammo, it.id)), sx + cw / 2.0, sy + ch - 5)
 			sx += cw + 6
 		G.ctx.text_align = "left"
 		G.ctx.global_alpha = 1
@@ -230,7 +230,7 @@ func draw_hud():
 		G.ctx.translate(-c.x, -c.y)
 		Render.draw_car(c)
 		G.ctx.restore()
-		if c.dmg and (c.dmg.doors[-1].st != "ok" or c.dmg.doors[1].st != "ok") and U.jmod(floor(G.time * 2), 2):
+		if c.dmg and (U.at(c.dmg.doors, -1).st != "ok" or c.dmg.doors[1].st != "ok") and U.jmod(floor(G.time * 2), 2):
 			G.ctx.font_str = "bold 10px Arial"
 			G.ctx.text_align = "center"
 			G.ctx.fill_style = "#ff8a65"

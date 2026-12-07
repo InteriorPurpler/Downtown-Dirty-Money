@@ -131,7 +131,7 @@ func player_pose(p, arm_sw):
 			hand_dot(p, hx, hy)
 		}
 	if w.kind == "throw":
-		var has = G.player.ammo[w.id] > 0
+		var has = U.at(G.player.ammo, w.id) > 0
 		var hx = 3 - arm_sw * 0.5
 		var hy = 10
 		if p.throwT > 0:

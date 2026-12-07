@@ -11,7 +11,7 @@ func update_ped(p, dt):
 	p.bubbleT -= dt
 	if p.bubbleT <= 0:
 		p.bubble = null
-	if p.burnT > 0 and Weapons.update_burning(p, dt):
+	if U.nn(p.burnT) > 0 and Weapons.update_burning(p, dt):
 		return
 	if p.cop and p.state != "downed":
 		Police.update_officer(p, dt)
@@ -30,7 +30,7 @@ func update_ped(p, dt):
 		p.bloodT += dt
 		if not p.dead:
 			p.downT += dt
-			if p.downT > p.getUpAt:
+			if U.nn(p.downT) > U.nn(p.getUpAt):
 				p.state = "cop" if p.cop else "gang" if p.gang else "walk"
 				p.target = City.random_sidewalk_point(p.x, p.y, 80, 400)
 				if p.hijacked and not p.cop:

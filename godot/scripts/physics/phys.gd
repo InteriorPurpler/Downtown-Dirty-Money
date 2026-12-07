@@ -11,12 +11,47 @@ func car_local(c, lx: float, ly: float) -> Dictionary:
 	return { "x": c.x + ca * lx - sa * ly, "y": c.y + sa * lx + ca * ly }
 
 func point_in_building(x: float, y: float) -> bool:
-	for b in G.buildings:
+	for b in near_buildings(x, y):
 		if x > b.x and x < b.x + b.w and y > b.y and y < b.y + b.h: return true
 	return false
 
-func collide_buildings(e, r: float) -> void:
+# ---------- пространственная сетка (в JS перебор всех объектов дешёвый, в GDScript — нет) ----------
+const CELL := 160.0
+var _grid_t := -1.0
+var _grid_n := -1
+var _gp := {}      # ячейка -> твёрдые пропсы
+var _gb := {}      # ячейка -> здания
+const _EMPTY := []
+
+func _cell(x: float, y: float) -> int:
+	return int(floorf(x / CELL)) * 1000 + int(floorf(y / CELL))
+
+func _rebuild_grid() -> void:
+	_gp.clear(); _gb.clear()
+	for p in G.props:
+		if not p.alive or not SOLID_PROPS.has(p.type): continue
+		var k := _cell(p.x, p.y)
+		if not _gp.has(k): _gp[k] = []
+		_gp[k].append(p)
 	for b in G.buildings:
+		for i in range(int(floorf((b.x - 40) / CELL)), int(floorf((b.x + b.w + 40) / CELL)) + 1):
+			for j in range(int(floorf((b.y - 40) / CELL)), int(floorf((b.y + b.h + 40) / CELL)) + 1):
+				var k := i * 1000 + j
+				if not _gb.has(k): _gb[k] = []
+				_gb[k].append(b)
+	_grid_t = G.time
+	_grid_n = G.props.size() * 7919 + G.buildings.size()
+
+func _check_grid() -> void:
+	if G.props.size() * 7919 + G.buildings.size() != _grid_n or absf(G.time - _grid_t) > 0.5: _rebuild_grid()
+
+## здания рядом с точкой (ячейка с запасом 40 px)
+func near_buildings(x: float, y: float) -> Array:
+	_check_grid()
+	return _gb.get(_cell(x, y), _EMPTY)
+
+func collide_buildings(e, r: float) -> void:
+	for b in near_buildings(e.x, e.y):
 		var nx := clampf(e.x, b.x, b.x + b.w)
 		var ny := clampf(e.y, b.y, b.y + b.h)
 		var dx: float = e.x - nx
@@ -33,9 +68,15 @@ func collide_buildings(e, r: float) -> void:
 
 func collide_props_solid(e) -> void:
 	var er: float = e.r if e.r else 11.0
-	for p in G.props:
-		if not p.alive: continue
-		if not SOLID_PROPS.has(p.type): continue
+	_check_grid()
+	var ci := int(floorf(e.x / CELL)); var cj := int(floorf(e.y / CELL))
+	for di in 3:
+		for dj in 3:
+			for p in _gp.get((ci + di - 1) * 1000 + cj + dj - 1, _EMPTY):
+				_push_prop(e, p, er)
+
+func _push_prop(e, p, er: float) -> void:
+		if not p.alive: return
 		var rr: float = p.r + er
 		var d2 := U.dist2(e.x, e.y, p.x, p.y)
 		if d2 < rr * rr and d2 > 0.01:
@@ -51,7 +92,7 @@ func collide_car_buildings(c) -> void:
 	for off in [c.len * 0.32, -c.len * 0.32]:
 		var px: float = c.x + fx * off
 		var py: float = c.y + fy * off
-		for b in G.buildings:
+		for b in near_buildings(px, py):
 			var nx := clampf(px, b.x, b.x + b.w)
 			var ny := clampf(py, b.y, b.y + b.h)
 			var dx := px - nx

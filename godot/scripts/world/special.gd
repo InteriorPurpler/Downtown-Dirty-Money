@@ -17,19 +17,19 @@ func garage_drop():
 # ---------- особые здания: гараж Винни и банк ----------
 func gen_special_v2(i, j, bx, by):
 	if i == 1 and j == 1:
-		var g = { "x": bx + 30, "y": by + 44, "w": G.BLOCK - 60, "h": G.BLOCK - 44 - 70, "color": "#3a3f47", "details": [], "garageB": true }
-		g.door_x = g.x + g.w / 2.0
-		g.door_y = g.y + g.h
+		var g = Ent.Bld.new().fill({ "x": bx + 30, "y": by + 44, "w": G.BLOCK - 60, "h": G.BLOCK - 44 - 70, "color": "#3a3f47", "details": [], "garageB": true })
+		g.doorX = g.x + g.w / 2.0
+		g.doorY = g.y + g.h
 		g.door = 0
 		g.shut = 0
 		G.buildings.append(g)
 		G.garage = g
-		City.add_prop("lamp", g.door_x - 70, by + G.BLOCK - 10)
-		City.add_prop("lamp", g.door_x + 70, by + G.BLOCK - 10)
+		City.add_prop("lamp", g.doorX - 70, by + G.BLOCK - 10)
+		City.add_prop("lamp", g.doorX + 70, by + G.BLOCK - 10)
 		City.add_prop("dumpster", g.x + g.w + 14, g.y + 40)
 		return true
 	if i == 4 and j == 5:
-		var b = { "x": bx + 26, "y": by + 30, "w": G.BLOCK - 52, "h": G.BLOCK - 30 - 72, "color": "#e8e2d0", "details": [], "bankB": true }
+		var b = Ent.Bld.new().fill({ "x": bx + 26, "y": by + 30, "w": G.BLOCK - 52, "h": G.BLOCK - 30 - 72, "color": "#e8e2d0", "details": [], "bankB": true })
 		b.doorX = b.x + b.w / 2.0
 		b.doorY = b.y + b.h
 		b.door = 0

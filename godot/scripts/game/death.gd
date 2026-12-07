@@ -8,6 +8,7 @@ extends Node
 # 5.15с    — мгновенно темно
 # 6.4с     — герой спокойно выходит из больницы / полицейского участка
 var SCENE_THEME = { "wasted": { "mul": "#ff1c1c", "flash": "#ff2a2a", "title": "WASTED", "dark": "#d32f2f", "sub": "ПОТРАЧЕНО", "vig": "0,0,0" }, "busted": { "mul": "#2a62ff", "flash": "#4d8dff", "title": "BUSTED", "dark": "#2f6bff", "sub": "АРЕСТОВАН", "vig": "0,8,40" } }
+var _filled_SCENE_THEME = U.fill_keys([SCENE_THEME])
 
 func start_death(kind):
 	kind = kind if kind else "wasted"
@@ -127,7 +128,7 @@ func update_dying(dt):
 	var k = U.ease_io(clamp(d.t / 3.4, 0, 1))
 	d.cx = lerpf(d.cx, G.player.x, 1 - exp(-dt * 2.6))
 	d.cy = lerpf(d.cy, G.player.y, 1 - exp(-dt * 2.6))
-	if d.z0 == null:
+	if U.g(d, "z0") == null:
 		d.z0 = G.cam.zoom
 	G.cam.zoom = lerpf(d.z0, d.z0 * 1.75, k)
 	G.cam.rot = d.rot * k
@@ -172,11 +173,11 @@ func do_respawn(kind):
 	G.fires = []
 	if kind == "busted":
 		# полиция конфискует огнестрел и взрывчатку
-		var lost = len(Weapons.WEAPONS.filter(func(w): return w.kind != "melee" and G.player.ammo[w.id] != null))
+		var lost = len(Weapons.WEAPONS.filter(func(w): return w.kind != "melee" and U.at(G.player.ammo, w.id) != null))
 		for w in Weapons.WEAPONS:
 			if w.kind != "melee":
 				G.player.ammo.erase(w.id)
-		if G.player.ammo[G.player.weapon] == null:
+		if U.at(G.player.ammo, G.player.weapon) == null:
 			G.player.weapon = "fists"
 		if lost:
 			U.later(2200, func(): Hud.toast(U.cat("Полиция конфисковала оружие: ", lost, " ед.")))
@@ -255,7 +256,7 @@ func draw_cinematic():
 	var cine = 0
 	if G.game_state == "dying" and G.death:
 		var d = G.death
-		var th = SCENE_THEME[d.kind]
+		var th = U.at(SCENE_THEME, d.kind)
 		cine = clamp(d.t / 0.7, 0, 1)
 		var g = clamp((d.t - 0.1) / float(G.D_GRAY - 0.1), 0, 1)
 		if g > 0 and d.t < G.D_BLACK:
@@ -270,8 +271,8 @@ func draw_cinematic():
 			G.ctx.fill_rect(0, 0, G.view_w, G.view_h)
 			G.ctx.restore()
 			var vg = G.ctx.create_radial_gradient(G.view_w / 2.0, G.view_h / 2.0, G.view_h * 0.2, G.view_w / 2.0, G.view_h / 2.0, G.view_h * 0.85)
-			vg.addColorStop(0, U.cat("rgba(", th.vig, ",0)"))
-			vg.addColorStop(1, U.cat("rgba(", th.vig, ",", 0.65 * g, ")"))
+			vg.add_color_stop(0, U.cat("rgba(", th.vig, ",0)"))
+			vg.add_color_stop(1, U.cat("rgba(", th.vig, ",", 0.65 * g, ")"))
 			G.ctx.fill_style = vg
 			G.ctx.fill_rect(0, 0, G.view_w, G.view_h)
 			# арест: по краям экрана еле заметно переливаются отсветы мигалок
@@ -279,8 +280,8 @@ func draw_cinematic():
 				var ph = U.jmod(floor(G.time * 40), 2)
 				var side = 0 if ph else G.view_w
 				var lg = G.ctx.create_radial_gradient(side, G.view_h / 2.0, 0, side, G.view_h / 2.0, G.view_w * 0.45)
-				lg.addColorStop(0, U.cat("rgba(60,110,255,", 0.22 * g, ")") if ph else U.cat("rgba(255,60,60,", 0.12 * g, ")"))
-				lg.addColorStop(1, "rgba(0,0,0,0)")
+				lg.add_color_stop(0, U.cat("rgba(60,110,255,", 0.22 * g, ")") if ph else U.cat("rgba(255,60,60,", 0.12 * g, ")"))
+				lg.add_color_stop(1, "rgba(0,0,0,0)")
 				G.ctx.fill_style = lg
 				G.ctx.fill_rect(0, 0, G.view_w, G.view_h)
 		if d.t >= G.D_RED and d.t < G.D_BLACK:

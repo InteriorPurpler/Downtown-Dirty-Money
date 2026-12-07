@@ -299,7 +299,7 @@ func update_bullets(dt):
 		b.y += b.vy * dt
 		var dead = b.life <= 0
 		if not dead:
-			for bd in G.buildings:
+			for bd in Phys.near_buildings(b.x, b.y):
 				if b.x > bd.x and b.x < bd.x + bd.w and b.y > bd.y and b.y < bd.y + bd.h:
 					Fx.spawn_particles(b.x, b.y, 4, { "type": "spark", "color": "#ffd700", "spMin": 40, "spMax": 160, "lifeMin": 0.1, "lifeMax": 0.4, "sMin": 1.5, "sMax": 3, "grav": 200 })
 					dead = true
@@ -352,7 +352,7 @@ func update_bullets(dt):
 						Fx.add_combo()
 						G.stats.pedsHit += 1
 						Weapons.blood(b.x, b.y, 5)
-					if b.pierce > 0:
+					if U.nn(b.pierce) > 0:
 						b.pierce -= 1
 						b.hit = U.gor(b, "hit", [])
 						b.hit.append(p)
@@ -367,7 +367,7 @@ func update_bullets(dt):
 					Damage.damage_car(c, U.gor(b, "carDmg", 7), not npc, b.x - b.vx * 0.02, b.y - b.vy * 0.02, "bullet")
 					if not npc and c.ai == "traffic" and randf() < 0.3:
 						c.ai = null
-					if b.pierce > 0:
+					if U.nn(b.pierce) > 0:
 						b.pierce -= 1
 						b.hit = U.gor(b, "hit", [])
 						b.hit.append(c)
@@ -384,7 +384,7 @@ func update_bullets(dt):
 				if not p.alive:
 					continue
 				if U.dist2(b.x, b.y, p.x, p.y) < (p.r + 4) * (p.r + 4):
-					if not Phys.HARD_PROPS[p.type]:
+					if not U.at(Phys.HARD_PROPS, p.type):
 						Phys.destroy_prop(p, { "driver": null } if npc else null)
 					dead = true
 					break
@@ -402,7 +402,7 @@ func update_player(dt):
 		Snd.skid_level = 0
 		Cars.update_car(c, dt, { "throttle": 1 if inp.y < -0.2 else 0, "brake": U.orv(inp.y > 0.2, hb), "steer": inp.x, "handbrake": hb })
 		var vf = c.vx * cos(c.angle) + c.vy * sin(c.angle)
-		Snd.engine_level = clamp(abs(vf) / float(G.CAR_TYPES[c.type].max), 0, 1) * (1 if inp.y < -0.2 else 0.45)
+		Snd.engine_level = clamp(abs(vf) / float(U.at(G.CAR_TYPES, c.type).max), 0, 1) * (1 if inp.y < -0.2 else 0.45)
 		if G.player.car:
 			Weapons.update_weapon(dt, true)  # стрельба из окна (drive-by)
 		return

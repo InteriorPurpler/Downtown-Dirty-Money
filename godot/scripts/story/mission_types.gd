@@ -33,7 +33,7 @@ func deliver_update(m, dt):
 		if m.timer <= 0:
 			return Story.fail_mission(m, "Не успел вовремя")
 		if U.g(m.o, "fragile") and G.player.car:
-			if D.carHp == null or D.carCar != G.player.car:
+			if U.g(D, "carHp") == null or D.carCar != G.player.car:
 				D.carHp = G.player.car.hp
 				D.carCar = G.player.car
 			if D.carHp - G.player.car.hp > 26:
@@ -48,7 +48,7 @@ func deliver_update(m, dt):
 				p.missionCrew = true
 				p.gw = U.choice(["uzi", "pistol"])
 				p.aggro = 60
-			Hud.toast(U.cat("Засада! ", Gangs.GANGS[m.o.ambush].name, " ждут тебя у точки!"))
+			Hud.toast(U.cat("Засада! ", U.at(Gangs.GANGS, m.o.ambush).name, " ждут тебя у точки!"))
 		if Story.at_point(D.drop, 34):
 			return Story.complete_mission(m, { "note": "быстрая доставка" if m.timer > 15 else null, "payK": 1.15 if m.timer > 15 else 1 })
 
@@ -60,7 +60,7 @@ func steal_start(m):
 	m.cars.append(c)
 	m.data.car = c
 	m.target = { "car": c, "r": 34, "col": "#b0bec5" if m.o.color == "#212121" else m.o.color, "icon": "car" }
-	m.obj = U.cat("Угони ", m.o.colorName, " ", U.orv(Story.CAR_NAMES[m.o.carType], "автомобиль"))
+	m.obj = U.cat("Угони ", m.o.colorName, " ", U.orv(U.at(Story.CAR_NAMES, m.o.carType), "автомобиль"))
 
 func steal_update(m, dt):
 	var c = m.data.car
@@ -153,11 +153,11 @@ func race_update(m, dt):
 				return Story.complete_mission(m, { "note": U.cat("время ", U.to_fixed(m.t, 1), " с") })
 			return Story.fail_mission(m, U.cat("Ты пришёл ", place, "-м"))
 	var kk = min(D.k, len(cps) - 1)
-	m.target = { "x": cps[kk].x, "y": cps[kk].y, "r": 70, "col": "#ffffff" if kk == len(cps) - 1 else "#4fc3f7", "icon": "finish" if kk == len(cps) - 1 else "cp", "num": kk + 1, "next": cps[kk + 1] }
+	m.target = { "x": U.at(cps, kk).x, "y": U.at(cps, kk).y, "r": 70, "col": "#ffffff" if kk == len(cps) - 1 else "#4fc3f7", "icon": "finish" if kk == len(cps) - 1 else "cp", "num": kk + 1, "next": U.at(cps, kk + 1) }
 	# место в гонке
 	var ahead = 0
 	for c in m.cars:
-		if c.racer and (U.g(c.racer, "done") or c.racer.k > D.k or c.racer.k == D.k and U.dist2(c.x, c.y, cps[kk].x, cps[kk].y) < U.dist2(P.x, P.y, cps[kk].x, cps[kk].y)):
+		if c.racer and (U.g(c.racer, "done") or c.racer.k > D.k or c.racer.k == D.k and U.dist2(c.x, c.y, U.at(cps, kk).x, U.at(cps, kk).y) < U.dist2(P.x, P.y, U.at(cps, kk).x, U.at(cps, kk).y)):
 			ahead += 1
 	D.place = ahead + 1
 	m.obj = U.cat("Чекпойнт ", min(D.k + 1, len(cps)), "/", len(cps), "  •  место ", D.place, "/", len(m.cars) + 1)
@@ -177,7 +177,7 @@ func turf_start(m):
 				for _e in [[1, 0], [-1, 0], [0, 1], [0, -1]]:
 					var a = _e[0]
 					var b = _e[1]
-					if Gangs.turf[i + a] and Gangs.turf[i + a][j + b] == "roses":
+					if U.at(Gangs.turf, i + a) and U.at(U.at(Gangs.turf, i + a), j + b) == "roses":
 						adj = true
 				if adj:
 					w *= 0.2
@@ -191,8 +191,8 @@ func turf_start(m):
 	var r = Gangs.block_rect(best.i, best.j)
 	m.data.center = { "x": r.x + G.BLOCK / 2.0, "y": r.y + G.BLOCK / 2.0 }
 	var sp = Gangs.sidewalk_of(best.i, best.j, G.player.x, G.player.y, 0)
-	m.target = { "x": sp.x, "y": sp.y, "r": 40, "col": Gangs.GANGS[g].col, "icon": "skull" }
-	m.obj = U.cat("Езжай в квартал ", Gangs.GANGS[g].gen)
+	m.target = { "x": sp.x, "y": sp.y, "r": 40, "col": U.at(Gangs.GANGS, g).col, "icon": "skull" }
+	m.obj = U.cat("Езжай в квартал ", U.at(Gangs.GANGS, g).gen)
 	if Gangs.gang_war:
 		Gangs.end_war()
 
@@ -217,18 +217,18 @@ func turf_update(m, dt):
 				for p in al:
 					p.warPt = { "x": D.center.x + U.rand(-60, 60), "y": D.center.y + U.rand(-60, 60) }
 					p.home = p.warPt
-			Hud.toast(U.cat(Gangs.GANGS[g].name, " заметили тебя!"))
+			Hud.toast(U.cat(U.at(Gangs.GANGS, g).name, " заметили тебя!"))
 		return
 	var left = len(m.crew.filter(func(p): return G.peds.has(p) and p.state != "downed"))
-	m.obj = U.cat("Выбей бойцов ", Gangs.GANGS[g].gen, ": осталось ", left)
+	m.obj = U.cat("Выбей бойцов ", U.at(Gangs.GANGS, g).gen, ": осталось ", left)
 	var alive = m.crew.filter(func(p): return G.peds.has(p) and p.state != "downed")
 	var near = alive.reduce(func(a, b): return a if U.dist2(a.x, a.y, G.player.x, G.player.y) < U.dist2(b.x, b.y, G.player.x, G.player.y) else b) if len(alive) else null
-	m.target = { "x": near.x, "y": near.y, "r": 0, "col": Gangs.GANGS[g].col, "icon": "skull", "enemy": true } if near else null
+	m.target = { "x": near.x, "y": near.y, "r": 0, "col": U.at(Gangs.GANGS, g).col, "icon": "skull", "enemy": true } if near else null
 	if dc > 1150:
 		return Story.fail_mission(m, "Ты покинул район")
 	if left == 0:
 		Gangs.capture_turf(D.cell, "roses", true)
-		Gangs.GANGS[g].hate = 1.4
+		U.at(Gangs.GANGS, g).hate = 1.4
 		return Story.complete_mission(m, { "note": "квартал перешёл к Розам" })
 
 func heist_start(m):

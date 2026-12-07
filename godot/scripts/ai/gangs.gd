@@ -8,9 +8,11 @@ extends Node
 # время от времени вспыхивают войны: проигравший квартал переходит к победителю.
 # Тронешь бойца — вся банда на время становится враждебной.
 var GANGS = { "skulls": { "name": "Черепа", "gen": "«Черепов»", "col": "#66bb6a", "dark": "#1b5e20", "shirt": "#2e7d32", "pants": "#1b1b1b", "tag": "SKL", "hate": 0 }, "dragons": { "name": "Драконы", "gen": "«Драконов»", "col": "#ffd54f", "dark": "#e65100", "shirt": "#f9a825", "pants": "#3e2723", "tag": "DRG", "hate": 0 }, "roses": { "name": "Розы", "gen": "«Роз»", "col": "#f06292", "dark": "#880e4f", "shirt": "#c2185b", "pants": "#1a1a2e", "tag": "RSS", "hate": 0 } }
+var _filled_GANGS = U.fill_keys([GANGS])
 # карта районов: строка — ряд кварталов (j), символ — столбец (i). S/D/R — банды, точка — ничья земля
 var TURF_MAP = ["....DDDD", "....DDDD", "....DDDD", ".....DDD", "SSS..RRR", "SSS..RRR", "SSSSRRRR", "SSSSRRRR"]
 var GW = { "pistol": { "rate": 0.95, "spread": 0.15, "dmg": 7, "n": 1, "snd": "pistol" }, "uzi": { "rate": 0.32, "spread": 0.22, "dmg": 4, "n": 1, "snd": "smg" }, "sawnoff": { "rate": 1.35, "spread": 0.28, "dmg": 5, "n": 4, "snd": "shotgun" }, "ak": { "rate": 0.4, "spread": 0.13, "dmg": 6, "n": 1, "snd": "rifle" } }
+var _filled_GW = U.fill_keys([GW])
 var turf = []
 var gang_war = null
 var gang_war_cd = 40
@@ -39,7 +41,7 @@ func cell_of(x, y):
 
 func gang_at(x, y):
 	var c = cell_of(x, y)
-	return turf[c.i][c.j] if turf[c.i] else null
+	return U.at(turf[c.i], c.j) if U.at(turf, c.i) else null
 
 func block_rect(i, j):
 	return { "x": i * G.PITCH + G.ROAD / 2.0, "y": j * G.PITCH + G.ROAD / 2.0, "w": G.BLOCK, "h": G.BLOCK }
@@ -73,17 +75,17 @@ func gang_count(g, side):
 	return n
 
 func gang_hostile(g):
-	return U.orv(GANGS[g].hate >= 1, Story.mission and U.g(Story.mission, "hostile") and Story.mission.hostile.has(g))
+	return U.orv(U.at(GANGS, g).hate >= 1, Story.mission and U.g(Story.mission, "hostile") and Story.mission.hostile.has(g))
 
 func make_gangster(x, y, g, home, opts):
-	var G_ = GANGS[g]
+	var G_ = U.at(GANGS, g)
 	var p = Ent.make_ped(clamp(x, 20, G.WORLD - 20), clamp(y, 20, G.WORLD - 20))
 	U.assign(p, { "gang": g, "state": "gang", "shirt": G_.shirt, "pants": G_.pants, "band": G_.col, "cap": randf() < 0.3, "hair": G_.dark if randf() < 0.35 else U.choice(G.HAIRS), "home": home if home else { "x": p.x, "y": p.y }, "shootCd": U.rand(0.5, 1.4), "gunT": 0, "sayT": U.rand(1, 5), "losT": U.rand(0, 0.3), "tgt": null, "strafe": -1 if randf() < 0.5 else 1, "detourT": 0, "detourS": 1, "idleT": U.rand(0, 3), "wander": null, "gw": U.choice(["pistol", "pistol", "pistol", "uzi", "sawnoff"]), "warPt": null, "warSide": null, "aggro": 0, "speed": U.rand(40, 55), "umbrella": null, "hp": 3 }, opts if opts else {})
 	G.peds.append(p)
 	return p
 
 func gang_fire(p, T):
-	var w = U.orv(GW[p.gw], GW.pistol)
+	var w = U.orv(U.at(GW, p.gw), GW.pistol)
 	var tx = T.x
 	var ty = T.y
 	if T == G.player:
@@ -95,7 +97,7 @@ func gang_fire(p, T):
 		var a = a0 + U.rand(-w.spread, w.spread)
 		var mx = p.x + cos(a) * 14
 		var my = p.y + sin(a) * 14
-		G.bullets.append({ "x": mx, "y": my, "vx": cos(a) * 620, "vy": sin(a) * 620, "life": 0.7, "owner": "gang", "gang": p.gang, "dmg": w.dmg })
+		G.bullets.append({ "x": mx, "y": my, "vx": cos(a) * 620, "vy": sin(a) * 620, "life": 0.7, "owner": "gang", "gang": p.gang, "dmg": w.dmg, "carDmg": null, "knock": null, "pierce": null, "lethal": null, "color": null, "width": null, "hit": null })
 	Fx.spawn_particles(p.x + cos(a0) * 15, p.y + sin(a0) * 15, 2, { "type": "flash", "color": "#ffeaa7", "spMin": 10, "spMax": 50, "lifeMin": 0.03, "lifeMax": 0.07, "sMin": 3, "sMax": 6 })
 	Snd.npc_gun(p.x, p.y, w.snd)
 
@@ -103,7 +105,7 @@ func gang_fire(p, T):
 func gang_hit(p, by_player):
 	if not by_player:
 		return
-	var G_ = GANGS[p.gang]
+	var G_ = U.at(GANGS, p.gang)
 	G_.hate = min(2.5, G_.hate + 0.55)
 	for q in G.peds:
 		if q.gang == p.gang and q != p and U.dist2(q.x, q.y, p.x, p.y) < 400 * 400:
@@ -118,9 +120,9 @@ func update_gangster(p, dt):
 	p.sayT -= dt
 	p.losT -= dt
 	p.aggro -= dt
-	var G_ = GANGS[p.gang]
+	var G_ = U.at(GANGS, p.gang)
 	var live = G.game_state == "playing"
-	var hostile_p = live and G.player.state != "dead" and (gang_hostile(p.gang) or p.aggro > 0)
+	var hostile_p = live and G.player.state != "dead" and (gang_hostile(p.gang) or U.nn(p.aggro) > 0)
 	if p.losT <= 0:
 		p.losT = U.rand(0.25, 0.4)
 		var best = null
@@ -163,7 +165,7 @@ func update_gangster(p, dt):
 				p.strafe *= -1
 		if p.shootCd <= 0 and d < 400:
 			gang_fire(p, T)
-			p.shootCd = U.orv(GW[p.gw], GW.pistol).rate * U.rand(0.85, 1.35) * (1.15 if T == G.player else 1)
+			p.shootCd = U.orv(U.at(GW, p.gw), GW.pistol).rate * U.rand(0.85, 1.35) * (1.15 if T == G.player else 1)
 		if p.sayT <= 0:
 			p.sayT = U.rand(3, 6)
 			if randf() < 0.55:
@@ -218,7 +220,7 @@ func spawn_crew(i, j, g, n, near, opts = null):
 
 func update_gangs(dt):
 	var c = cell_of(G.player.x, G.player.y)
-	var g = turf[c.i][c.j]
+	var g = U.at(turf[c.i], c.j)
 	if g != district_shown:
 		if district_shown != null:
 			district_t = 3.2
@@ -241,7 +243,7 @@ func update_gangs(dt):
 			var sy = G.player.y + sin(a) * d
 			if sx > 40 and sy > 40 and sx < G.WORLD - 40 and sy < G.WORLD - 40:
 				var sc = cell_of(sx, sy)
-				var sg = turf[sc.i][sc.j]
+				var sg = U.at(turf[sc.i], sc.j)
 				if sg and not is_special_cell(sc.i, sc.j):
 					spawn_crew(sc.i, sc.j, sg, U.ri(2, 3), { "x": sx, "y": sy })
 	update_gang_war(dt)
@@ -261,9 +263,9 @@ func border_pairs():
 				var nj = j + dj
 				if ni < 0 or nj < 0 or ni >= G.CELLS or nj >= G.CELLS:
 					continue
-				var b = turf[ni][nj]
+				var b = U.at(turf[ni], nj)
 				if b and b != a and not is_special_cell(ni, nj):
-					out.append({ "att": a, "def": b, "from": { "i": i, "j": j }, "cell": { "i": ni, "j": nj } })
+					out.append({ "att": a, "def": b, "from": { "i": i, "j": j }, "cell": { "i": ni, "j": nj }, "dop": null, "g": null, "pan": null })
 	return out
 
 func turf_size(g):
@@ -275,10 +277,10 @@ func turf_size(g):
 	return n
 
 func capture_turf(cell, g, quiet = null):
-	var was = turf[cell.i][cell.j]
+	var was = U.at(turf[cell.i], cell.j)
 	turf[cell.i][cell.j] = g
 	if not quiet:
-		Hud.toast(U.cat(GANGS[g].name, " захватили квартал", U.cat(" у банды ", GANGS[was].gen) if was else "", "!"))
+		Hud.toast(U.cat(U.at(GANGS, g).name, " захватили квартал", U.cat(" у банды ", U.at(GANGS, was).gen) if was else "", "!"))
 	district_shown = null
 
 func update_gang_war(dt):
@@ -322,14 +324,14 @@ func update_gang_war(dt):
 		end_war()
 	elif na == 0 or W.t <= 0 or far:
 		if not far:
-			Hud.toast(U.cat(GANGS[W.def].name, " отбили атаку ", GANGS[W.att].gen))
+			Hud.toast(U.cat(U.at(GANGS, W.def).name, " отбили атаку ", U.at(GANGS, W.att).gen))
 		end_war()
 
 func start_live_war():
 	var W = gang_war
 	var ref = { "x": W.from.i * G.PITCH + 180, "y": W.from.j * G.PITCH + 180 }
 	var def = spawn_crew(W.cell.i, W.cell.j, W.def, U.ri(3, 4), ref, { "warSide": "def" })
-	var target = { "x": def[0].home.x, "y": def[0].home.y } if def[0] else W.center
+	var target = { "x": def[0].home.x, "y": def[0].home.y } if U.at(def, 0) else W.center
 	var att = spawn_crew(W.from.i, W.from.j, W.att, U.ri(4, 5), W.center, { "warSide": "att" })
 	for p in att:
 		p.warPt = { "x": target.x + U.rand(-30, 30), "y": target.y + U.rand(-30, 30) }
@@ -339,7 +341,7 @@ func start_live_war():
 		if randf() < 0.3:
 			p.gw = "ak"
 	if U.hyp(W.center.x - G.player.x, W.center.y - G.player.y) < 1000:
-		Hud.toast(U.cat("Война банд: ", GANGS[W.att].name, " атакуют ", GANGS[W.def].gen.replace("«", "").replace("»", ""), "!"))
+		Hud.toast(U.cat("Война банд: ", U.at(GANGS, W.att).name, " атакуют ", U.at(GANGS, W.def).gen.replace("«", "").replace("»", ""), "!"))
 	W.started = true
 
 func end_war():
@@ -364,7 +366,7 @@ func draw_turf():
 			var b = block_rect(i, j)
 			if abs(b.x + G.BLOCK / 2.0 - vx) > R or abs(b.y + G.BLOCK / 2.0 - vy) > R:
 				continue
-			var G_ = GANGS[g]
+			var G_ = U.at(GANGS, g)
 			var war = gang_war and U.g(gang_war, "live") and gang_war.cell.i == i and gang_war.cell.j == j
 			G.ctx.fill_style = G_.col
 			G.ctx.global_alpha = 0.07
@@ -424,14 +426,14 @@ func draw_district_hud():
 		return
 	var a = clamp(district_t, 0, 1) * clamp((3.2 - district_t) * 3, 0, 1)
 	var g = district_shown
-	var txt = U.cat("Территория банды ", GANGS[g].gen) if g else "Нейтральная зона"
+	var txt = U.cat("Территория банды ", U.at(GANGS, g).gen) if g else "Нейтральная зона"
 	G.ctx.save()
 	G.ctx.global_alpha = a
 	G.ctx.text_align = "center"
 	G.ctx.font_str = "italic 900 22px Arial Black, Arial"
 	G.ctx.fill_style = "rgba(0,0,0,0.6)"
 	G.ctx.fill_text(txt, G.view_w / 2.0 + 2, G.view_h - 92)
-	G.ctx.fill_style = GANGS[g].col if g else "#e0e0e0"
+	G.ctx.fill_style = U.at(GANGS, g).col if g else "#e0e0e0"
 	G.ctx.fill_text(txt, G.view_w / 2.0, G.view_h - 94)
 	if g:
 		G.ctx.font_str = "bold 12px Arial"
