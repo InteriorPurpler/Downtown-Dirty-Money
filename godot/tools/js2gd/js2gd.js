@@ -984,6 +984,7 @@ for (const [name, M] of Object.entries(mods)) {
   text = text.replace('if not p.alive or abs(p.x - vx) > R or abs(p.y - vy) > R:', 'if not p.alive or not Cam.on_screen(p.x, p.y, 120):');
   // особые здания (гараж, банк) — сущности Bld, как остальные дома
   text = text.replace(/^(\t\tvar [gb] = )(\{ "x": .*"(?:garageB|bankB)": true \})$/gm, '$1Ent.Bld.new().fill($2)');
+  text = text.replace('draw_ped(U.assign({}, A.victim,', 'draw_ped(U.assign(Obj.new(), A.victim,');   // копия водителя — как сущность (поля без значения → null)
   text = text.replace(/\bpose\.after\(\)/g, 'pose.after.call()');
   text = text.replace(/(U\.later\([^\n]*?func\(\)): return /g, '$1: ');           // колбэк таймера ничего не возвращает
   text = text.replace(/\.measure_text\(((?:[^()]|\([^()]*\))*)\)\.width/g, '.measure_text($1)');   // C2D.measure_text сразу даёт ширину
