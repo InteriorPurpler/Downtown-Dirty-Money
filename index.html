@@ -85,11 +85,12 @@
     <span><b>1–5, Q / Tab, колесо</b></span><span>смена оружия</span>
     <span><b>G / ПКМ</b></span><span>подрыв липких бомб</span>
     <span><b>Space</b></span><span>ручник (в авто) / удар (пешком)</span>
-    <span><b>E у магазина</b></span><span>оружейный магазин (значок на карте)</span>
+    <span><b>E у магазина</b></span><span>оружейный магазин (красная стрелка у края экрана)</span>
     <span><b>P</b></span><span>пауза</span>
     <span><b>M</b></span><span>звук вкл/выкл</span>
   </div>
   <div style="color:#90a4ae;margin-top:14px;font-size:13px">Устраивай хаос, уходи от полиции и зарабатывай. Не дай себя поймать!</div>
+  <div style="color:#5f6b75;margin-top:8px;font-size:11px;letter-spacing:1px">v0.1.0-alpha</div>
 </div>
 <div id="endScreen" class="overlay hidden">
   <div id="endTitle">WASTED</div>
@@ -320,7 +321,7 @@ const MILESTONES = [1000, 3000, 6000, 12000, 25000, 50000];
 let canvas, ctx, groundCanvas, skidCanvas, skidCtx;
 let viewW = 0, viewH = 0, dpr = 1;
 let gameState = 'menu';
-let buildings = [], props = [], cars = [], peds = [], particles = [], pickups = [], bullets = [], floaters = [], pendingBooms = [], hydrants = [];
+let buildings = [], props = [], cars = [], peds = [], particles = [], pickups = [], bullets = [], floaters = [], pendingBooms = [], hydrants = [], carParts = [];
 let player = null;
 let cam = { x: 0, y: 0, shake: 0, zoom: 1, rot: 0 };
 // кинематографичная смерть и возрождение
@@ -352,7 +353,7 @@ function addProp(type, x, y) {
   return p;
 }
 function genWorld() {
-  buildings = []; props = []; cars = []; peds = []; particles = []; pickups = []; bullets = []; floaters = []; pendingBooms = []; hydrants = [];
+  buildings = []; props = []; cars = []; peds = []; particles = []; pickups = []; bullets = []; floaters = []; pendingBooms = []; hydrants = []; carParts = [];
   hospital = null; station = null; roadblocks = []; shop = null; blocks = []; overlays = [];
   projectiles = []; flames = []; fires = []; crates = []; crateT = 0;
   for (let i = 0; i < CELLS; i++) for (let j = 0; j < CELLS; j++) {
@@ -511,12 +512,11 @@ function renderGround() {
       g.fillRect(cx + ROAD/2 + 4, cy + o, 12, (ROAD - 24) / 5 - 4);
     }
   }
-  renderMinimapCanvas();
 }
 
 // ================= ГОРОД: кварталы разных типов =================
 const ROOF_COLORS = ['#8e9aa6', '#7d8691', '#a39e93', '#6f6a64', '#9c8f80', '#5f6b75', '#b0a999', '#7a6f66', '#8b6f5c', '#6b7b6e', '#84786b', '#9aa3a0'];
-let blocks = [], overlays = [], tlMap = {}, minimapCanvas = null;
+let blocks = [], overlays = [], tlMap = {};
 function shadeColor(hex, k) {
   const n = parseInt(hex.slice(1), 16);
   const f = v => clamp(Math.round(v * k), 0, 255);
@@ -894,18 +894,6 @@ function renderBlockGround(g, blk) {
     }
   }
 }
-function renderMinimapCanvas() {
-  const S = MM / WORLD;
-  minimapCanvas = document.createElement('canvas'); minimapCanvas.width = MM * 2; minimapCanvas.height = MM * 2;
-  const g = minimapCanvas.getContext('2d'); g.scale(2 * S, 2 * S);
-  g.fillStyle = '#3b4048'; g.fillRect(0, 0, WORLD, WORLD);
-  const col = { park: '#4e8a3d', plaza: '#a89f8c', parking: '#4a4f57', gas: '#9aa0a6', court: '#5b7f9e', construction: '#8b7355', towers: '#7f878e', lshape: '#7f878e' };
-  for (let i = 0; i < CELLS; i++) for (let j = 0; j < CELLS; j++) { g.fillStyle = '#8a9198'; g.fillRect(i * PITCH + ROAD / 2, j * PITCH + ROAD / 2, BLOCK, BLOCK); }
-  for (const b of blocks) { g.fillStyle = col[b.type] || '#7f878e'; g.fillRect(b.x + 22, b.y + 22, BLOCK - 44, BLOCK - 44); }
-  for (const b of buildings) { g.fillStyle = b.hospital ? '#eef1f4' : b.station ? '#3d4f73' : b.shop ? '#2b2b30' : '#c3c8cd'; g.fillRect(b.x, b.y, b.w, b.h); }
-}
-
-// ================= ФАБРИКИ =================
 function makeCar(x, y, angle, type, color) {
   const t = CAR_TYPES[type];
   return {
@@ -1024,12 +1012,293 @@ function addCrime(n) {
 }
 
 // ================= УРОН / ВЗРЫВЫ =================
-function damageCar(c, dmg, byPlayer) {
+// ===== ДЕТАЛЬНЫЕ ПОВРЕЖДЕНИЯ МАШИН =====
+// Кузов — контур из 24 точек; удар вминает точки около места контакта (в координатах машины).
+// Спереди мнётся и открывается капот, отлетает бампер, трескается лобовое; сбоку двери
+// повисают (болтаются на поворотах) и отваливаются. Пули оставляют дыры.
+// Без двери (или с выбитым стеклом) водитель открыт — пули попадают в него, а не в железо.
+function carShape(c) {
+  if (c.shape) return c.shape;
+  const L = c.len / 2, W = c.wid / 2, k = 4.5, pts = [];
+  const oct = [[L, -W + k], [L, W - k], [L - k, W], [-L + k, W], [-L, W - k], [-L, -W + k], [-L + k, -W], [L - k, -W]];
+  const div = [4, 1, 6, 1, 4, 1, 6, 1];
+  for (let e = 0; e < 8; e++) {
+    const a = oct[e], b = oct[(e + 1) % 8], ex = b[0] - a[0], ey = b[1] - a[1], el = Math.hypot(ex, ey);
+    for (let q = 0; q < div[e]; q++) {
+      const t = q / div[e];
+      let nx = -ey / el, ny = ex / el;
+      if (q === 0) { const pe = oct[(e + 7) % 8], px = a[0] - pe[0], py = a[1] - pe[1], pl = Math.hypot(px, py); nx = (nx - py / pl) / 2; ny = (ny + px / pl) / 2; const nl = Math.hypot(nx, ny); nx /= nl; ny /= nl; }
+      pts.push({ x: lerp(a[0], b[0], t), y: lerp(a[1], b[1], t), nx, ny });
+    }
+  }
+  return (c.shape = pts);
+}
+function carDmgState(c) {
+  if (!c.dmg) c.dmg = {
+    dent: new Array(carShape(c).length).fill(0), hood: 0, hoodOff: false, front: 0, rear: 0,
+    bumperFOff: false, bumperROff: false, glassF: 0, glassR: 0, holes: [], seed: Math.random() * 100,
+    doors: { '-1': { hp: 1, st: 'ok', a: 0, v: 0 }, '1': { hp: 1, st: 'ok', a: 0, v: 0 } },
+  };
+  return c.dmg;
+}
+// точка удара (мир) → точка на контуре кузова (локально)
+function carHitLocal(c, hx, hy) {
+  const dx = hx - c.x, dy = hy - c.y, ca = Math.cos(c.angle), sa = Math.sin(c.angle);
+  const lx = dx * ca + dy * sa, ly = -dx * sa + dy * ca;
+  const L = c.len / 2, W = c.wid / 2;
+  const k = Math.min(L / Math.max(Math.abs(lx), 0.01), W / Math.max(Math.abs(ly), 0.01));
+  return { x: lx * k, y: ly * k, d: Math.hypot(lx, ly) };
+}
+// зона по ребру кузова, куда пришёлся удар: перед, зад или бок (-1 левый/водительский, 1 правый)
+function carHitZone(c, h) { return Math.abs(h.x) >= c.len / 2 - 0.05 ? (h.x > 0 ? 'F' : 'R') : (h.y < 0 ? -1 : 1); }
+// доля удара по боку, которая приходится на дверь (крылья спереди/сзади задевают её слабее)
+function doorShare(c, h) { return h.x > -c.len * 0.22 && h.x < c.len * 0.27 ? 1 : 0.4; }
+function carDentCap(c, pt) { return Math.abs(pt.nx) > 0.9 ? c.len * 0.1 : c.wid * 0.17; }
+function dentCar(c, h, amt) {
+  const S = carShape(c), D = carDmgState(c).dent;
+  for (let i = 0; i < S.length; i++) {
+    const pt = S[i], d2 = (pt.x - h.x) ** 2 + (pt.y - h.y) ** 2;
+    if (d2 > 1000) continue;
+    const cap = carDentCap(c, pt);
+    D[i] = Math.min(cap, D[i] + amt * Math.exp(-d2 / 150) * rand(0.7, 1.2));
+  }
+}
+function hitDoor(c, side, k) {
+  const dr = carDmgState(c).doors[side];
+  if (dr.st === 'off' || k <= 0) return;
+  dr.hp -= k;
+  if (dr.hp <= 0) { dr.st = 'off'; detachPart(c, 'door', side); }
+  else if (dr.hp < 0.55 && dr.st === 'ok') {
+    dr.st = 'hang'; dr.a = 0.2; dr.v = 3;
+    if (c.driver === player) addFloater(player.x, player.y - 30, 'Дверь болтается!', '#ffcc80');
+  }
+}
+function detachPart(c, kind, side) {
+  let lx, ly = 0, len, wid;
+  if (kind === 'door') { lx = c.len * 0.035; ly = side * (c.wid / 2 + 1); len = c.len * 0.33; wid = 4.5; }
+  else if (kind === 'hood') { lx = c.len * 0.36; len = c.len * 0.27; wid = c.wid * 0.84; }
+  else if (kind === 'bumperF') { lx = c.len / 2; len = 4; wid = c.wid * 0.96; }
+  else { lx = -c.len / 2; len = 4; wid = c.wid * 0.96; }
+  const pt = carLocal(c, lx, ly), na = c.angle + Math.PI / 2, out = kind === 'door' ? side : 0;
+  const fwd = kind === 'bumperF' ? 1 : kind === 'bumperR' ? -1 : 0, up = kind === 'hood' ? 1 : 0;
+  carParts.push({
+    x: pt.x, y: pt.y, a: c.angle + rand(-0.3, 0.3) + (kind.startsWith('bumper') ? Math.PI / 2 : 0), kind, len, wid,
+    color: c.wrecked ? '#3a3a3a' : c.color, police: c.type === 'police',
+    vx: c.vx * 0.75 + Math.cos(na) * out * rand(70, 140) + Math.cos(c.angle) * (fwd * rand(40, 110) + up * rand(-120, 120)) + rand(-30, 30),
+    vy: c.vy * 0.75 + Math.sin(na) * out * rand(70, 140) + Math.sin(c.angle) * (fwd * rand(40, 110) + up * rand(-120, 120)) + rand(-30, 30),
+    va: rand(-6, 6), t: 0, h: up ? 1 : 0.4,
+  });
+  if (carParts.length > 45) carParts.shift();
+  spawnParticles(pt.x, pt.y, 10, { type: 'spark', color: '#ffd700', spMin: 60, spMax: 240, lifeMin: 0.15, lifeMax: 0.5, sMin: 1.5, sMax: 3, grav: 200 });
+  spawnParticles(pt.x, pt.y, 4, { type: 'debris', color: '#9aa4ad', spMin: 40, spMax: 160, lifeMin: 0.4, lifeMax: 1, sMin: 2, sMax: 4, grav: 200 });
+  if (dist2(c.x, c.y, player.x, player.y) < 600 * 600) Snd.tone(kind === 'door' ? 110 : 160, 0.18, 'sawtooth', 0.12, 50);
+  if (c.driver === player && kind === 'door') floaters = floaters.filter(f => f.text !== 'Дверь болтается!');
+  if (c.driver === player) addFloater(player.x, player.y - 34, kind === 'door' ? 'Дверь оторвало!' : kind === 'hood' ? 'Капот сорвало!' : 'Бампер отвалился!', '#ffb74d');
+}
+function carDamageDetail(c, dmg, hx, hy, kind) {
+  const d = carDmgState(c), r = dmg / c.maxHp;
+  const h = carHitLocal(c, hx, hy);
+  if (kind === 'blast' && h.d < 10) {        // взрыв самой машины: детали разлетаются
+    const S = carShape(c);
+    for (let i = 0; i < S.length; i++) d.dent[i] = Math.min(carDentCap(c, S[i]), d.dent[i] + rand(1, 3));
+    d.glassF = d.glassR = 1;
+    if (!d.hoodOff && Math.random() < 0.7) { d.hoodOff = true; d.hood = 1.5; detachPart(c, 'hood'); }
+    for (const sd of [-1, 1]) if (d.doors[sd].st !== 'off' && Math.random() < 0.45) hitDoor(c, sd, 9); else if (d.doors[sd].st === 'ok') hitDoor(c, sd, 0.6);
+    if (!d.bumperFOff && Math.random() < 0.4) { d.bumperFOff = true; detachPart(c, 'bumperF'); }
+    if (!d.bumperROff && Math.random() < 0.4) { d.bumperROff = true; detachPart(c, 'bumperR'); }
+    return;
+  }
+  const z = carHitZone(c, h);
+  if (kind === 'bullet') {
+    if (d.holes.length < 18) d.holes.push({ x: h.x, y: h.y });
+    else d.holes[Math.floor(Math.random() * 18)] = { x: h.x, y: h.y };
+    if (z === 'F') { d.glassF = Math.min(1, d.glassF + 0.07); d.hood += r * 0.4; }
+    else if (z === 'R') d.glassR = Math.min(1, d.glassR + 0.09);
+    else hitDoor(c, z, r * 0.9 * doorShare(c, h));
+    dentCar(c, h, 0.6);
+    return;
+  }
+  dentCar(c, h, clamp(r * (kind === 'blast' ? 22 : 30), 0, 6));
+  if (z === 'F') {
+    d.front += r; d.hood += r * 2.2; d.glassF = Math.min(1, d.glassF + r * 1.3);
+    if (!d.hoodOff && d.hood > 1.3 && dmg > 10 && Math.random() < 0.5) { d.hoodOff = true; detachPart(c, 'hood'); }
+    if (!d.bumperFOff && d.front > 0.55 && dmg > 8 && Math.random() < 0.55) { d.bumperFOff = true; detachPart(c, 'bumperF'); }
+  } else if (z === 'R') {
+    d.rear += r * 2.2; d.glassR = Math.min(1, d.glassR + r * 1.5);
+    if (!d.bumperROff && d.rear > 1 && dmg > 8 && Math.random() < 0.6) { d.bumperROff = true; detachPart(c, 'bumperR'); }
+  } else {
+    hitDoor(c, z, r * (kind === 'blast' ? 2 : 2.6) * doorShare(c, h));
+    if (h.x > c.len * 0.27) d.hood += r * 0.8;          // удар в переднее крыло ведёт и капот
+    else if (h.x < -c.len * 0.22) d.rear += r * 0.8;
+  }
+  if (kind === 'blast') {
+    hitDoor(c, -1, r * 1.3); hitDoor(c, 1, r * 1.3); d.hood += r;
+    d.glassF = Math.min(1, d.glassF + r * 2); d.glassR = Math.min(1, d.glassR + r * 2);
+  }
+}
+// насколько открыт водитель для пули, прилетевшей в точку h (0 — броня кузова)
+function carExposure(c, h) {
+  if (!c.dmg) return 0;
+  const z = carHitZone(c, h), d = c.dmg;
+  if (z === 'F') return d.glassF >= 0.85 ? 0.35 : 0;
+  if (z === 'R') return d.glassR >= 0.85 ? 0.25 : 0;
+  const st = d.doors[z].st, k = doorShare(c, h);
+  return (st === 'off' ? 0.8 : st === 'hang' ? 0.4 : 0) * k;
+}
+function updateCarDamage(c, dt) {
+  const d = c.dmg;
+  const ax = (c.vx - (c.pvx ?? c.vx)) / Math.max(dt, 1e-3), ay = (c.vy - (c.pvy ?? c.vy)) / Math.max(dt, 1e-3);
+  c.pvx = c.vx; c.pvy = c.vy;
+  const sa = Math.sin(c.angle), ca = Math.cos(c.angle), sp = Math.hypot(c.vx, c.vy);
+  const aLat = clamp(-ax * sa + ay * ca, -2500, 2500);
+  for (const sd of [-1, 1]) {
+    const dr = d.doors[sd];
+    if (dr.st !== 'hang') continue;
+    // дверь на передней петле: на поворотах её выносит наружу, встречный поток на скорости прижимает
+    dr.v += (-sd * aLat * 0.0045 - sp * sp * 0.000005 * Math.sin(dr.a) + (0.32 - dr.a) * 3 - dr.v * 1.8 + (Math.random() - 0.5) * (6 + sp * 0.04)) * dt;
+    dr.a += dr.v * dt;
+    if (dr.a < 0.04) { if (dr.v < -1.5 && dist2(c.x, c.y, player.x, player.y) < 400 * 400) Snd.tone(140, 0.05, 'square', 0.06, 80); dr.a = 0.04; dr.v = -dr.v * 0.35; }
+    if (dr.a > 1.35) {
+      const hard = dr.v > 2.6; dr.a = 1.35; dr.v = -dr.v * 0.4;
+      if (hard && Math.random() < 0.35) { dr.st = 'off'; detachPart(c, 'door', sd); }
+    }
+    if (dr.st === 'hang' && sp > 220 && Math.random() < dt * 0.025 * sp / 300) { dr.st = 'off'; detachPart(c, 'door', sd); }
+  }
+  if (!c.wrecked && (d.hood > 0.6 || d.front > 0.5) && Math.random() < dt * 2.5) {   // пар из-под капота
+    const pt = carLocal(c, c.len * 0.36, rand(-4, 4));
+    spawnParticles(pt.x, pt.y, 1, { type: 'smoke', color: '#b0bec5', spMin: 5, spMax: 25, lifeMin: 0.3, lifeMax: 0.7, sMin: 2, sMax: 4 });
+  }
+}
+function updateCarParts(dt) {
+  for (let i = carParts.length - 1; i >= 0; i--) {
+    const pt = carParts[i];
+    pt.t += dt;
+    if (pt.t > 50) { carParts.splice(i, 1); continue; }
+    const sp = Math.hypot(pt.vx, pt.vy);
+    if (sp > 1) {
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.a += pt.va * dt;
+      const f = Math.exp(-(pt.h > 0.05 ? 1.2 : 3.2) * dt); pt.vx *= f; pt.vy *= f; pt.va *= Math.exp(-3 * dt);
+      if (pt.h <= 0.05 && sp > 60 && Math.random() < dt * 20) spawnParticles(pt.x, pt.y, 1, { type: 'spark', color: '#ffd700', spMin: 30, spMax: 120, lifeMin: 0.1, lifeMax: 0.3, sMin: 1, sMax: 2, grav: 200 });
+      if (pointInBuilding(pt.x, pt.y)) { pt.x -= pt.vx * dt * 2; pt.y -= pt.vy * dt * 2; pt.vx *= -0.3; pt.vy *= -0.3; }
+    }
+    pt.h = Math.max(0, pt.h - dt * 1.6);
+    for (const c of cars) {   // проезжающие машины пинают обломки
+      if (Math.abs(c.x - pt.x) > 30 || Math.abs(c.y - pt.y) > 30) continue;
+      const cs = Math.hypot(c.vx, c.vy);
+      if (cs > 70 && dist2(c.x, c.y, pt.x, pt.y) < (c.wid * 0.8) ** 2) {
+        pt.vx = c.vx * 0.9 + rand(-50, 50); pt.vy = c.vy * 0.9 + rand(-50, 50); pt.va = rand(-9, 9); pt.h = 0.3;
+        if (dist2(c.x, c.y, player.x, player.y) < 500 * 500) Snd.tone(220, 0.06, 'square', 0.07, 120);
+      }
+    }
+  }
+}
+// контур кузова с учётом вмятин (сглажен квадратичными кривыми)
+function carBodyPath(c) {
+  const S = carShape(c), D = c.dmg ? c.dmg.dent : null, n = S.length, P = [];
+  for (let i = 0; i < n; i++) { const dd = D ? D[i] : 0; P.push([S[i].x + S[i].nx * dd, S[i].y + S[i].ny * dd]); }
+  ctx.beginPath();
+  ctx.moveTo((P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2);
+  for (let i = 1; i <= n; i++) {
+    const a = P[i % n], b = P[(i + 1) % n];
+    ctx.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+  }
+  ctx.closePath();
+  return P;
+}
+function seeded(seed, i) { const x = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return x - Math.floor(x); }
+function drawDoorLeaf(c, sd, ang, body) {
+  const hx = c.len * 0.2, hy = sd * (c.wid / 2 - 1), L = c.len * 0.33;
+  ctx.fillStyle = 'rgba(15,15,20,0.85)'; ctx.fillRect(hx - L, sd < 0 ? -c.wid / 2 : c.wid / 2 - 3, L, 3);
+  const ex = hx - Math.cos(ang) * L, ey = hy + sd * Math.sin(ang) * L;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(hx + 2, hy + 3); ctx.lineTo(ex + 2, ey + 3); ctx.stroke();
+  ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(ex, ey); ctx.stroke();
+  ctx.strokeStyle = body; ctx.lineWidth = 4.2; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(ex, ey); ctx.stroke();
+  ctx.strokeStyle = 'rgba(140,200,235,0.8)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(lerp(hx, ex, 0.15), lerp(hy, ey, 0.15)); ctx.lineTo(lerp(hx, ex, 0.6), lerp(hy, ey, 0.6)); ctx.stroke();
+}
+// вмятины, капот, пустые проёмы дверей, дыры от пуль — рисуется поверх кузова, под стёклами
+function drawCarDamage(c, body, P) {
+  const d = c.dmg, S = carShape(c), L = c.len / 2, W = c.wid / 2, sd0 = d.seed;
+  ctx.save(); carBodyPath(c); ctx.clip();
+  // складки металла у вмятин
+  ctx.lineCap = 'round';
+  for (let i = 0; i < S.length; i++) {
+    const dd = d.dent[i]; if (dd < 1.4) continue;
+    const pt = P[i], len = Math.min(7, dd * 1.1);
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(pt[0], pt[1]);
+    ctx.lineTo(pt[0] + S[i].nx * len + S[i].ny * (seeded(sd0, i) - 0.5) * 4, pt[1] + S[i].ny * len - S[i].nx * (seeded(sd0, i) - 0.5) * 4); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.moveTo(pt[0] + S[i].ny * 1.5, pt[1] - S[i].nx * 1.5); ctx.lineTo(pt[0] + S[i].nx * len * 0.7 + S[i].ny * 1.5, pt[1] + S[i].ny * len * 0.7 - S[i].nx * 1.5); ctx.stroke();
+  }
+  // капот: смятый → вздыбленный → сорван (видно двигатель)
+  const hingeX = c.len * 0.25, frontX = Math.min(P[1][0], P[2][0], P[3][0]) - 0.5;
+  const popped = !d.hoodOff && d.hood > 0.6, pk = clamp((d.hood - 0.6) / 0.6, 0, 1);
+  const hl = d.hoodOff ? 0 : popped ? (frontX - hingeX) * lerp(0.8, 0.55, pk) : 0;
+  if (d.hoodOff || popped) {   // моторный отсек: целиком (капота нет) или в щели перед вздыбленным капотом
+    const bx = hingeX + Math.max(0, hl - 1.5);
+    ctx.fillStyle = '#1c1d20'; ctx.fillRect(bx, -W + 2, L - bx + 2, c.wid - 4);
+    ctx.fillStyle = '#4a4d52'; rr(ctx, hingeX + 1.5, -W * 0.5, Math.max(3, (frontX - hingeX) * 0.6), W, 1.5); ctx.fill();   // блок двигателя
+    ctx.fillStyle = '#6b7078'; ctx.fillRect(hingeX + 3, -W * 0.3, 1.2, W * 0.6);
+    ctx.fillStyle = '#2f3134'; ctx.fillRect(frontX - 2.5, -W + 3, 2, c.wid - 6);                       // радиатор
+    ctx.fillStyle = '#c0392b'; ctx.fillRect(hingeX + 1.5, W * 0.45, 2.5, 2.5); ctx.fillStyle = '#95a5a6'; ctx.fillRect(hingeX + 1.5, -W * 0.78, 3, 2.5);
+  }
+  if (!d.hoodOff) {
+    if (popped) {   // вздыбленный капот: короче (поднят к камере), светлее, перекошен, с изломом
+      const skew = (seeded(sd0, 99) - 0.5) * 0.3 * pk;
+      ctx.save(); ctx.translate(hingeX, 0); ctx.rotate(skew);
+      ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(1.2, -W + 2.5, hl + 0.8, c.wid - 3);
+      ctx.fillStyle = body; ctx.beginPath(); ctx.moveTo(-0.5, -W + 1); ctx.lineTo(hl, -W + 0.5); ctx.lineTo(hl - 1.2, -W * 0.2); ctx.lineTo(hl + 0.8, W * 0.25); ctx.lineTo(hl, W - 0.5); ctx.lineTo(-0.5, W - 1); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 0.9; ctx.stroke();
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.moveTo(hl * 0.45, -W + 1.5); ctx.lineTo(hl * 0.65, -W * 0.1); ctx.lineTo(hl * 0.4, W - 1.5); ctx.stroke();
+      ctx.restore();
+    } else if (d.hood > 0.15) {   // смятый: поперечные складки
+      const n = Math.min(4, 1 + Math.floor(d.hood * 5));
+      ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 1;
+      for (let q = 0; q < n; q++) {
+        const x = frontX - 2.5 - q * 3;
+        ctx.beginPath(); ctx.moveTo(x, -W + 2);
+        for (let t = 1; t <= 4; t++) ctx.lineTo(x + (seeded(sd0, q * 7 + t) - 0.5) * 3.5, -W + 2 + (c.wid - 4) * t / 4);
+        ctx.stroke();
+      }
+    }
+  }
+  // дыры от пуль
+  for (const hl of d.holes) {
+    const ix = hl.x - Math.sign(hl.x) * (Math.abs(hl.x) > L - 0.5 ? 1.8 : 0), iy = hl.y - Math.sign(hl.y) * (Math.abs(hl.y) > W - 0.5 ? 1.8 : 0);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(ix, iy, 1.6, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(ix, iy, 1, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+function drawCarGlassDamage(c) {
+  const d = c.dmg, sd0 = d.seed;
+  const pane = (x0, w, lvl, salt) => {
+    if (lvl < 0.2) return;
+    const y0 = -c.wid * 0.36, h = c.wid * 0.72;
+    if (lvl >= 0.85) {   // выбито
+      ctx.fillStyle = 'rgba(18,22,30,0.95)'; rr(ctx, x0, y0, w, h, 3); ctx.fill();
+      ctx.fillStyle = 'rgba(200,230,250,0.7)';
+      for (let i = 0; i < 5; i++) { const sx = x0 + seeded(sd0, salt + i) * w, sy = y0 + (i % 2 ? 0.5 : h - 2); ctx.fillRect(sx, sy, 1.6, 1.5); }
+      return;
+    }
+    const cx = x0 + w * (0.3 + seeded(sd0, salt) * 0.4), cy = y0 + h * (0.2 + seeded(sd0, salt + 1) * 0.6), n = 3 + Math.floor(lvl * 7);
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 0.6; ctx.beginPath();
+    for (let i = 0; i < n; i++) { const a = i / n * TAU + seeded(sd0, salt + i + 3), r = 3 + seeded(sd0, salt + i + 9) * 8; ctx.moveTo(cx, cy); ctx.lineTo(clamp(cx + Math.cos(a) * r, x0, x0 + w), clamp(cy + Math.sin(a) * r, y0, y0 + h)); }
+    ctx.stroke();
+  };
+  pane(c.len * 0.14, c.len * 0.1, d.glassF, 10);
+  pane(-c.len * 0.3, c.len * 0.08, d.glassR, 40);
+}
+function damageCar(c, dmg, byPlayer, hx, hy, kind) {
+  if (hx !== undefined && dmg > 0.5) carDamageDetail(c, dmg, hx, hy, kind || 'crash');
   if (c.wrecked) return;
   if (byPlayer || c.driver === player) c.lastPlayerHit = time;
   c.hp -= dmg;
   if (c.hp <= 0) {
     c.hp = 0; c.wrecked = true;
+    if (c.dmg) for (const sd of [-1, 1]) if (c.dmg.doors[sd].st === 'hang' && Math.random() < 0.5) hitDoor(c, sd, 9);
     if (c.driver === player) {
       c.driver = null; player.car = null; player.state = 'foot';
       const side = Math.random() < 0.5 ? -1 : 1, sa = c.angle + side * Math.PI / 2;
@@ -1062,7 +1331,7 @@ function explode(x, y, radius, byPlayer) {
   for (const c of cars) {
     const d = Math.hypot(c.x - x, c.y - y);
     if (d < radius + 30) {
-      damageCar(c, (1 - d / (radius + 30)) * 90, byPlayer);
+      damageCar(c, (1 - d / (radius + 30)) * 90, byPlayer, x, y, 'blast');
       c.vx += (c.x - x) / Math.max(d, 1) * 220; c.vy += (c.y - y) / Math.max(d, 1) * 220;
     }
   }
@@ -1150,7 +1419,7 @@ function collideCarBuildings(c) {
           c.vx -= vn * ux * 1.5; c.vy -= vn * uy * 1.5;
           if (impact > 60 && c.crashCd <= 0) {
             c.crashCd = 0.15;
-            damageCar(c, impact * 0.12);
+            damageCar(c, impact * 0.12, false, c.x - ux * 60, c.y - uy * 60, 'crash');   // точка удара — по нормали от центра
             spawnParticles(px, py, 8, { type: 'spark', color: '#ffd700', spMin: 60, spMax: 220, lifeMin: 0.15, lifeMax: 0.5, sMin: 1.5, sMax: 3, grav: 200 });
             if (c.driver === player) { cam.shake = Math.min(14, cam.shake + impact * 0.05); Snd.crash(impact / 400); }
             else if (dist2(c.x, c.y, player.x, player.y) < 500 * 500) Snd.crash(impact / 600);
@@ -1178,7 +1447,7 @@ function collideCarProps(c) {
           if (vn < 0) {
             c.vx -= vn * ux * 1.4; c.vy -= vn * uy * 1.4;
             if (-vn > 80 && c.crashCd <= 0) {
-              c.crashCd = 0.15; damageCar(c, -vn * 0.1); Snd.crash(0.2);
+              c.crashCd = 0.15; damageCar(c, -vn * 0.1, false, p.x, p.y, 'crash'); Snd.crash(0.2);
               spawnParticles(p.x, p.y, 10, { type: 'debris', color: '#4e7a3d', spMin: 40, spMax: 160, lifeMin: 0.4, lifeMax: 1, sMin: 3, sMax: 7, grav: 200 });
             }
           }
@@ -1248,11 +1517,15 @@ function collideCars() {
       const vn = rvx * ux + rvy * uy;
       if (vn < 0) {
         const imp = -vn, e = 0.4;
-        a.vx -= (1 + e) * vn * ux * 0.5; a.vy -= (1 + e) * vn * uy * 0.5;
-        b.vx += (1 + e) * vn * ux * 0.5; b.vy += (1 + e) * vn * uy * 0.5;
-        if (imp > 70) {
+        // vn < 0 — сближаются: импульс расталкивает (a назад по u, b вперёд по u)
+        a.vx += (1 + e) * vn * ux * 0.5; a.vy += (1 + e) * vn * uy * 0.5;
+        b.vx -= (1 + e) * vn * ux * 0.5; b.vy -= (1 + e) * vn * uy * 0.5;
+        // кулдаун пары: машины, прижатые друг к другу, не бьются каждый кадр
+        if (imp > 70 && (a.hitCd || 0) <= 0 && (b.hitCd || 0) <= 0) {
+          a.hitCd = b.hitCd = 0.2;
           const byP = a.driver === player || b.driver === player;
-          damageCar(a, imp * 0.1, byP); damageCar(b, imp * 0.1, byP);
+          const cmx = (a.x + b.x) / 2, cmy = (a.y + b.y) / 2;
+          damageCar(a, imp * 0.1, byP, cmx, cmy, 'crash'); damageCar(b, imp * 0.1, byP, cmx, cmy, 'crash');
           spawnParticles((a.x + b.x) / 2, (a.y + b.y) / 2, 8, { type: 'spark', color: '#ffd700', spMin: 60, spMax: 240, lifeMin: 0.15, lifeMax: 0.5, sMin: 1.5, sMax: 3, grav: 200 });
           if (a.driver === player || b.driver === player) { cam.shake = Math.min(14, cam.shake + imp * 0.05); Snd.crash(imp / 400); }
           else if (dist2(a.x, a.y, player.x, player.y) < 500 * 500) Snd.crash(imp / 600);
@@ -1417,6 +1690,12 @@ function updateTraffic(c, dt) {
   const steer = clamp(angDiff(desired, c.angle) * 2.2, -1, 1);
   let throttle = 0.55, brake = false;
   const fx = Math.cos(c.angle), fy = Math.sin(c.angle);
+  // ограничение скорости: горожане не гоняют и сбрасывают скорость перед поворотом/перекрёстком
+  {
+    const v = c.vx * fx + c.vy * fy, dWp = Math.hypot(d.wp.x - c.x, d.wp.y - c.y);
+    const vMax = dWp < 110 || Math.abs(angDiff(desired, c.angle)) > 0.5 ? 100 : 165;
+    if (v > vMax) { throttle = 0; if (v > vMax + 35) brake = true; }
+  }
   for (const o of cars) {
     if (o === c) continue;
     const dx = o.x - c.x, dy = o.y - c.y;
@@ -2011,7 +2290,7 @@ function doMelee(w) {
     if (c.wrecked || c === player.car) continue;
     const dx = c.x - player.x, dy = c.y - player.y, d = Math.hypot(dx, dy);
     if (d > w.range + c.wid * 0.5 || Math.abs(angDiff(Math.atan2(dy, dx), player.angle)) > w.arc / 2) continue;
-    damageCar(c, w.carDmg, true);
+    damageCar(c, w.carDmg, true, player.x, player.y, 'crash');
     if (c.ai === 'traffic') { c.ai = null; }
     spawnParticles(player.x + fx * 26, player.y + fy * 26, 5, { type: 'spark', color: '#ffd700', spMin: 60, spMax: 200, lifeMin: 0.1, lifeMax: 0.35, sMin: 1.5, sMax: 3, grav: 200 });
     if (!w.saw) Snd.crash(0.12);
@@ -2050,7 +2329,7 @@ function doGravityWave(sx, sy, a) {
     c.vx += ux * (520 + 780 * k); c.vy += uy * (520 + 780 * k);
     c.angle += rand(-1.2, 1.2) * k;
     if (c.ai === 'traffic') c.ai = null;
-    damageCar(c, 12 + 30 * k, true);
+    damageCar(c, 12 + 30 * k, true, sx, sy, 'blast');
   }
   for (const pr of props) if (pr.alive && !HARD_PROPS[pr.type] && inCone(pr.x, pr.y, 0) >= 0) destroyProp(pr, null);
   addCombo();
@@ -2077,7 +2356,7 @@ function detonateC4() {
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i];
     if (p.kind !== 'c4') continue;
-    if (p.car && !p.car.wrecked) damageCar(p.car, 400, true);   // липкая бомба гарантированно рвёт машину
+    if (p.car && !p.car.wrecked) damageCar(p.car, 400, true, p.car.x, p.car.y, 'blast');   // липкая бомба гарантированно рвёт машину
     explode(p.x, p.y, 110, true); projectiles.splice(i, 1); n++;
   }
   if (n) Snd.tone(1800, 0.06, 'square', 0.06);
@@ -2106,7 +2385,7 @@ function updateProjectiles(dt) {
       p.x += p.vx * dt; p.y += p.vy * dt;
       if (p.t > 0.05 && Math.random() < dt * 45) spawnParticles(p.x - p.vx * 0.02, p.y - p.vy * 0.02, 1, { type: 'smoke', color: '#bdbdbd', spMin: 5, spMax: 25, lifeMin: 0.3, lifeMax: 0.6, sMin: 3, sMax: 6 });
       let hit = p.t > 1.8 || p.x < 0 || p.y < 0 || p.x > WORLD || p.y > WORLD || pointInBuilding(p.x, p.y);
-      if (!hit) for (const c of cars) if (!c.wrecked && c !== player.car && dist2(c.x, c.y, p.x, p.y) < (c.wid * 0.85) ** 2) { hit = true; damageCar(c, 300, true); break; }
+      if (!hit) for (const c of cars) if (!c.wrecked && c !== player.car && dist2(c.x, c.y, p.x, p.y) < (c.wid * 0.85) ** 2) { hit = true; damageCar(c, 300, true, p.x, p.y, 'blast'); break; }
       if (!hit) for (const q of peds) if (q.state !== 'downed' && dist2(q.x, q.y, p.x, p.y) < 14 * 14) { hit = true; break; }
       if (!hit) for (const pr of props) if (pr.alive && dist2(pr.x, pr.y, p.x, p.y) < (pr.r + 4) ** 2) { hit = true; break; }
       if (hit) { explode(p.x - p.vx * 0.01, p.y - p.vy * 0.01, 115, true); projectiles.splice(i, 1); }
@@ -2136,7 +2415,7 @@ function updateProjectiles(dt) {
       let ped = null;
       if (!car) for (const q of peds) if (q.state !== 'downed' && dist2(q.x, q.y, p.x, p.y) < 13 * 13) { ped = q; break; }
       if (car || ped) {
-        if (p.kind === 'glnade') { if (car) damageCar(car, 70, true); explode(p.x, p.y, 95, true); projectiles.splice(i, 1); continue; }
+        if (p.kind === 'glnade') { if (car) damageCar(car, 70, true, p.x, p.y, 'blast'); explode(p.x, p.y, 95, true); projectiles.splice(i, 1); continue; }
         if (p.kind === 'molotov') { breakMolotov(p); projectiles.splice(i, 1); continue; }
         if (p.kind === 'c4' && car) {
           p.stuck = true; p.car = car;
@@ -2766,8 +3045,12 @@ function updateBullets(dt) {
       } else if (player.state === 'driving' && player.car) {
         const pc = player.car;
         if (dist2(b.x, b.y, pc.x, pc.y) < (pc.wid * 0.9 + 4) * (pc.wid * 0.9 + 4)) {
-          damageCar(pc, 4); damagePlayer(1.2);
-          spawnParticles(b.x, b.y, 5, { type: 'spark', color: '#ffd700', spMin: 60, spMax: 200, lifeMin: 0.1, lifeMax: 0.4, sMin: 1.5, sMax: 3, grav: 200 });
+          // пуля прилетела со стороны без двери / с выбитым стеклом — попадает в водителя
+          const ix = b.x - b.vx * 0.02, iy = b.y - b.vy * 0.02, ex = carExposure(pc, carHitLocal(pc, ix, iy));
+          damageCar(pc, 4, false, ix, iy, 'bullet');
+          if (ex > 0) { damagePlayer(copParams().dmg * ex); Snd.hurt(); blood(b.x, b.y, 3); }
+          else damagePlayer(1.2);
+          spawnParticles(b.x, b.y, 5, { type: 'spark', color: ex > 0 ? '#b71c1c' : '#ffd700', spMin: 60, spMax: 200, lifeMin: 0.1, lifeMax: 0.4, sMin: 1.5, sMax: 3, grav: 200 });
           dead = true;
         }
       }
@@ -2785,7 +3068,7 @@ function updateBullets(dt) {
     if (!dead) for (const c of cars) {
       if (c.wrecked || (byCop && (c.ai === 'cop' || c.driver === player)) || (!byCop && c === player.car) || (b.hit && b.hit.includes(c))) continue;
       if (dist2(b.x, b.y, c.x, c.y) < (c.wid * 0.9 + 6) * (c.wid * 0.9 + 6)) {
-        damageCar(c, b.carDmg || 7, !byCop);
+        damageCar(c, b.carDmg || 7, !byCop, b.x - b.vx * 0.02, b.y - b.vy * 0.02, 'bullet');
         if (!byCop && c.ai === 'traffic' && Math.random() < 0.3) c.ai = null;
         if (b.pierce > 0) { b.pierce--; (b.hit = b.hit || []).push(c); if (!byCop && c.ai === 'cop') addCrime(1); continue; }
         if (!byCop && c.ai === 'cop') addCrime(1);
@@ -2924,6 +3207,8 @@ function updatePeds(dt) {
 }
 function updateCars(dt) {
   for (const c of cars) {
+    if (c.hitCd > 0) c.hitCd -= dt;
+    if (c.dmg) updateCarDamage(c, dt);
     if (!c.doorHold && c.door > 0) { const was = c.door; c.door = Math.max(0, c.door - dt * 5); if (was > 0.3 && c.door <= 0.3) Snd.tone(150, 0.06, 'square', 0.08, 90); }
     if (c.driver === player) continue;
     if (c.ai === 'cop') updateCop(c, dt);
@@ -2958,11 +3243,15 @@ function updateHydrants(dt) {
 // ================= КАМЕРА =================
 // Камера ближе к герою: пешком — крупный план, в машине отъезжает по мере разгона.
 // Масштаб подстраивается под размер экрана.
-const ZOOM_FOOT = 1.7, ZOOM_CAR = 1.5, ZOOM_FAST = 1.25;
+const ZOOM_FOOT = 1.7, ZOOM_CAR = 1.55, ZOOM_FAST = 0.9;
 function camBaseZoom() {
   const scr = clamp(Math.min(viewW, viewH) / 720, 0.9, 1.1);
   let z = ZOOM_FOOT;
-  if (player && player.state === 'driving' && player.car) z = lerp(ZOOM_CAR, ZOOM_FAST, clamp(Math.hypot(player.car.vx, player.car.vy) / 420, 0, 1));
+  if (player && player.state === 'driving' && player.car) {
+    // чем быстрее едешь, тем дальше камера: на максималке видно почти квартал вперёд
+    const k = clamp((Math.hypot(player.car.vx, player.car.vy) - 30) / 430, 0, 1);
+    z = lerp(ZOOM_CAR, ZOOM_FAST, k * (2 - k));
+  }
   return z * scr;
 }
 // экранные координаты (мышь) → мировые с учётом масштаба
@@ -2971,9 +3260,9 @@ function screenToWorld(sx, sy) {
 }
 function updateCamera(dt) {
   let tx = player.x, ty = player.y;
-  if (player.state === 'driving' && player.car) { tx += player.car.vx * 0.25; ty += player.car.vy * 0.25; }
+  if (player.state === 'driving' && player.car) { tx += player.car.vx * 0.32; ty += player.car.vy * 0.32; }
   else if (weaponDef().scope && !isTouch) { tx += (mouse.x - viewW / 2) * 0.55 / cam.zoom; ty += (mouse.y - viewH / 2) * 0.55 / cam.zoom; }
-  cam.zoom = lerp(cam.zoom, camBaseZoom(), 1 - Math.exp(-dt * 2.2));
+  cam.zoom = lerp(cam.zoom, camBaseZoom(), 1 - Math.exp(-dt * (player.state === 'driving' ? 1.6 : 2.2)));
   cam.x = lerp(cam.x, tx - viewW / 2, dt * 6);
   cam.y = lerp(cam.y, ty - viewH / 2, dt * 6);
   const hw = viewW / 2 / cam.zoom, hh = viewH / 2 / cam.zoom;
@@ -3142,10 +3431,15 @@ function drawCar(c) {
   const wheel = (x, y, steer) => { ctx.save(); ctx.translate(x, y); ctx.rotate(steer); rr(ctx, -5, -3, 10, 6, 2); ctx.fill(); ctx.restore(); };
   wheel(wx, -wy, c.steerVis); wheel(wx, wy, c.steerVis);
   wheel(-wx, -wy, 0); wheel(-wx, wy, 0);
-  ctx.fillStyle = body; rr(ctx, -c.len/2, -c.wid/2, c.len, c.wid, 7); ctx.fill();
+  const dm = c.dmg;
+  let P = null;
+  ctx.fillStyle = body;
+  if (dm) P = carBodyPath(c); else rr(ctx, -c.len/2, -c.wid/2, c.len, c.wid, 7);
+  ctx.fill();
   ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2; ctx.stroke();
   ctx.strokeStyle = 'rgba(0,0,0,0.2)'; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.moveTo(c.len*0.18, -c.wid/2 + 3); ctx.lineTo(c.len*0.18, c.wid/2 - 3); ctx.stroke();
+  if (!dm || (!dm.hoodOff && dm.hood <= 0.6)) { ctx.beginPath(); ctx.moveTo(c.len*0.18, -c.wid/2 + 3); ctx.lineTo(c.len*0.18, c.wid/2 - 3); ctx.stroke(); }
+  if (dm) drawCarDamage(c, body, P);
   ctx.fillStyle = 'rgba(20,30,45,0.85)';
   rr(ctx, -c.len*0.24, -c.wid*0.38, c.len*0.42, c.wid*0.76, 5); ctx.fill();
   ctx.fillStyle = 'rgba(140,200,235,0.7)';
@@ -3153,6 +3447,7 @@ function drawCar(c) {
   rr(ctx, -c.len*0.3, -c.wid*0.36, c.len*0.08, c.wid*0.72, 3); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,0.14)';
   rr(ctx, -c.len*0.2, -c.wid*0.3, c.len*0.3, c.wid*0.6, 4); ctx.fill();
+  if (dm) drawCarGlassDamage(c);
   if (c.type === 'police' && !c.wrecked) {
     ctx.fillStyle = '#2c3e50'; rr(ctx, -c.len*0.24, -c.wid*0.38, c.len*0.42, c.wid*0.76, 5); ctx.fill();
     ctx.fillStyle = '#ecf0f1'; ctx.font = 'bold 7px Arial'; ctx.textAlign = 'center';
@@ -3178,16 +3473,19 @@ function drawCar(c) {
     // руки на руле
     ctx.fillStyle = look.skin; ctx.beginPath(); ctx.arc(sx + 5, sy - 2.6, 1.3, 0, TAU); ctx.arc(sx + 5, sy + 2.6, 1.3, 0, TAU); ctx.fill();
   }
-  // открытая дверь
-  if (c.door > 0.01) {
-    const sd = c.doorSide || -1, hx = c.len * 0.2, hy = sd * (c.wid / 2 - 1), L = c.len * 0.33, a = c.door * 1.05;
-    ctx.fillStyle = 'rgba(15,15,20,0.85)'; ctx.fillRect(hx - L, sd < 0 ? -c.wid / 2 : c.wid / 2 - 3, L, 3);
-    const ex = hx - Math.cos(a) * L, ey = hy + sd * Math.sin(a) * L;
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(hx + 2, hy + 3); ctx.lineTo(ex + 2, ey + 3); ctx.stroke();
-    ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(ex, ey); ctx.stroke();
-    ctx.strokeStyle = body; ctx.lineWidth = 4.2; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(ex, ey); ctx.stroke();
-    ctx.strokeStyle = 'rgba(140,200,235,0.8)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(lerp(hx, ex, 0.15), lerp(hy, ey, 0.15)); ctx.lineTo(lerp(hx, ex, 0.6), lerp(hy, ey, 0.6)); ctx.stroke();
+  // двери: открытая при посадке, болтающаяся на петле или оторванная (пустой проём)
+  for (const sd of [-1, 1]) {
+    const st = dm ? dm.doors[sd].st : 'ok';
+    const animA = c.door > 0.01 && (c.doorSide || -1) === sd ? c.door * 1.05 : 0;
+    if (st === 'off') {
+      const x0 = -c.len * 0.13, x1 = c.len * 0.2, y = sd < 0 ? -c.wid / 2 : c.wid / 2 - 4.5;
+      ctx.fillStyle = '#121216'; ctx.fillRect(x0, y, x1 - x0, 4.5);
+      ctx.fillStyle = '#4b3a2c'; ctx.fillRect(x0 + 2, sd < 0 ? y + 2.5 : y, (x1 - x0) * 0.55, 2);     // край сиденья
+      if (look && sd < 0) { ctx.fillStyle = look.shirt; ctx.beginPath(); ctx.ellipse(c.len * 0.02, -c.wid / 2 + 3.2, 4, 2, 0, 0, TAU); ctx.fill(); }   // плечо водителя
+      ctx.fillStyle = '#8a8f96'; ctx.fillRect(x1 - 1.5, y + (sd < 0 ? 0 : 2.5), 1.5, 2); ctx.fillRect(x1 - 1.5, y + (sd < 0 ? 2.5 : 0), 1.5, 1.5);   // петли
+    } else if (st === 'hang' || animA > 0) {
+      drawDoorLeaf(c, sd, Math.max(animA, st === 'hang' ? dm.doors[sd].a : 0), body);
+    }
   }
   if (c.type === 'taxi' && !c.wrecked) {
     ctx.fillStyle = '#111111'; ctx.fillRect(-c.len*0.24, -2, c.len*0.42, 4);
@@ -3203,14 +3501,43 @@ function drawCar(c) {
     ctx.fillStyle = 'rgba(255,255,255,0.18)'; rr(ctx, -c.len*0.42, -c.wid*0.4, c.len*0.5, c.wid*0.8, 4); ctx.fill();
   }
   if (!c.wrecked) {
-    ctx.fillStyle = '#fff8c9';
-    ctx.fillRect(c.len/2 - 3, -c.wid/2 + 3, 3, 5);
-    ctx.fillRect(c.len/2 - 3, c.wid/2 - 8, 3, 5);
-    ctx.fillStyle = c.brakeLight ? '#ff3b30' : '#a71e22';
-    ctx.fillRect(-c.len/2, -c.wid/2 + 3, 3, 5);
-    ctx.fillRect(-c.len/2, c.wid/2 - 8, 3, 5);
+    const D = dm ? dm.dent : null, lamp = (x, y, on, off, dd, dir) => {
+      const bx = x - dir * dd;
+      if (dd > 3) { ctx.fillStyle = '#2a2a2a'; ctx.fillRect(bx, y, 3, 5); ctx.fillStyle = 'rgba(220,240,255,0.6)'; ctx.fillRect(bx + 1, y + 1.5, 1.2, 1.2); }
+      else { ctx.fillStyle = on || off; ctx.fillRect(bx, y, 3, 5); }
+    };
+    lamp(c.len/2 - 3, -c.wid/2 + 3, '#fff8c9', null, D ? D[0] : 0, 1);
+    lamp(c.len/2 - 3, c.wid/2 - 8, '#fff8c9', null, D ? D[4] : 0, 1);
+    const tl = c.brakeLight ? '#ff3b30' : '#a71e22';
+    lamp(-c.len/2, -c.wid/2 + 3, tl, null, D ? D[16] : 0, -1);
+    lamp(-c.len/2, c.wid/2 - 8, tl, null, D ? D[12] : 0, -1);
   }
+  if (dm && dm.bumperFOff) { ctx.fillStyle = '#2b2b2b'; ctx.fillRect(c.len / 2 - 2 - (dm.dent[2] || 0), -c.wid * 0.3, 1.5, c.wid * 0.6); }
   ctx.restore();
+}
+function drawCarParts() {
+  for (const pt of carParts) {
+    ctx.save(); ctx.translate(pt.x, pt.y); ctx.rotate(pt.a);
+    ctx.globalAlpha = clamp((50 - pt.t) / 6, 0, 1);
+    const sc = 1 + pt.h * 0.25; ctx.scale(sc, sc);
+    ctx.fillStyle = 'rgba(0,0,0,0.28)'; rr(ctx, -pt.len / 2 + 1.5 + pt.h * 5, -pt.wid / 2 + 2 + pt.h * 6, pt.len, pt.wid, 2); ctx.fill();
+    if (pt.kind === 'door') {
+      ctx.fillStyle = pt.color; rr(ctx, -pt.len / 2, -pt.wid / 2, pt.len, pt.wid, 1.5); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = 'rgba(140,200,235,0.75)'; ctx.fillRect(-pt.len * 0.28, -0.9, pt.len * 0.45, 1.8);
+      ctx.fillStyle = '#8a8f96'; ctx.fillRect(pt.len / 2 - 1.5, -pt.wid / 2, 1.5, pt.wid);
+    } else if (pt.kind === 'hood') {
+      ctx.fillStyle = pt.color; rr(ctx, -pt.len / 2, -pt.wid / 2, pt.len, pt.wid, 3); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.moveTo(-pt.len * 0.1, -pt.wid * 0.45); ctx.lineTo(pt.len * 0.12, -pt.wid * 0.05); ctx.lineTo(-pt.len * 0.05, pt.wid * 0.45); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(-pt.len / 2 + 2, -pt.wid / 2 + 2, pt.len * 0.4, pt.wid - 4);
+    } else {
+      ctx.fillStyle = '#2b2b2b'; rr(ctx, -pt.len / 2, -pt.wid / 2, pt.len, pt.wid, 2); ctx.fill();
+      ctx.fillStyle = pt.color; ctx.fillRect(-pt.len / 2 + 0.8, -pt.wid / 2 + 2, 1.2, pt.wid - 4);
+    }
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
 }
 // ===== ЛЮДИ: вид строго сверху (как в GTA 2) =====
 // Видно макушку, плечи, руки по бокам и ступни, которые шагают вперёд-назад.
@@ -3489,6 +3816,7 @@ function render() {
   ctx.drawImage(skidCanvas, 0, 0);
   drawTrafficLights(0);
   drawProps();
+  drawCarParts();
   drawPickups();
   drawCrates();
   drawBullets();
@@ -3532,56 +3860,49 @@ function render() {
 }
 
 // ================= HUD =================
-const MM = 150;
-function drawMinimap() {
-  const mx = viewW - MM - 14, my = 14;
-  const s = MM / WORLD;
-  ctx.fillStyle = 'rgba(10,14,20,0.75)'; rr(ctx, mx - 4, my - 4, MM + 8, MM + 8, 8); ctx.fill();
-  if (minimapCanvas) { ctx.globalAlpha = 0.85; ctx.drawImage(minimapCanvas, mx, my, MM, MM); ctx.globalAlpha = 1; }
-  if (hospital) {
-    const hx = mx + hospital.doorX * s, hy = my + (hospital.y + hospital.h / 2) * s;
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(hx - 5, hy - 5, 10, 10);
-    ctx.fillStyle = '#e53935'; ctx.fillRect(hx - 1.2, hy - 4, 2.4, 8); ctx.fillRect(hx - 4, hy - 1.2, 8, 2.4);
-  }
-  if (station) {
-    const sx = mx + station.doorX * s, sy = my + (station.y + station.h / 2) * s;
-    ctx.fillStyle = '#1565c0'; ctx.fillRect(sx - 5, sy - 5, 10, 10);
-    starPath(ctx, sx, sy, 4, -Math.PI / 2); ctx.fillStyle = '#f5d76e'; ctx.fill();
-  }
-  if (shop) {
-    const gx = mx + shop.doorX * s, gy = my + (shop.y + shop.h / 2) * s;
-    ctx.fillStyle = '#111'; ctx.fillRect(gx - 6, gy - 6, 12, 12);
-    ctx.strokeStyle = '#ff5252'; ctx.lineWidth = 1.5; ctx.strokeRect(gx - 6, gy - 6, 12, 12);
-    ctx.fillStyle = '#ff5252'; ctx.fillRect(gx - 4, gy - 2.5, 8, 2.5); ctx.fillRect(gx - 4, gy - 1, 2.5, 4.5);
-  }
-  ctx.fillStyle = '#ffa726';
-  for (const cr of crates) ctx.fillRect(mx + cr.x * s - 1.5, my + cr.y * s - 1.5, 3, 3);
-  for (const rb of roadblocks) {
-    ctx.fillStyle = Math.floor(time * 4) % 2 ? '#ff2d2d' : '#2d7dff';
-    ctx.fillRect(mx + rb.x * s - 3, my + rb.y * s - 3, 6, 6);
-  }
-  ctx.fillStyle = '#7CFC00';
-  for (const m of pickups) ctx.fillRect(mx + m.x * s - 1, my + m.y * s - 1, 2.5, 2.5);
-  for (const c of cars) {
-    if (c.ai === 'cop') continue;
-    ctx.fillStyle = 'rgba(200,200,200,0.6)';
-    ctx.fillRect(mx + c.x * s - 1.5, my + c.y * s - 1.5, 3, 3);
-  }
-  ctx.fillStyle = '#5c8dff';
-  for (const p of peds) if (p.cop && p.state === 'cop') ctx.fillRect(mx + p.x * s - 1.2, my + p.y * s - 1.2, 2.4, 2.4);
-  for (const c of cars) if (c.ai === 'cop') {
-    ctx.fillStyle = Math.floor(time * 4) % 2 ? '#ff2d2d' : '#2d7dff';
-    ctx.beginPath(); ctx.arc(mx + c.x * s, my + c.y * s, 3.5, 0, TAU); ctx.fill();
-  }
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath(); ctx.arc(mx + player.x * s, my + player.y * s, 3.5, 0, TAU); ctx.fill();
-  ctx.strokeStyle = '#000000'; ctx.lineWidth = 1; ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-  { const vw = viewW / cam.zoom, vh = viewH / cam.zoom; ctx.strokeRect(mx + (cam.x + viewW / 2 - vw / 2) * s, my + (cam.y + viewH / 2 - vh / 2) * s, vw * s, vh * s); }
+// Миникарты нет: розыск — звёзды в правом верхнем углу, магазин и патрули — стрелки у края экрана.
+function drawWantedStars() {
+  const x0 = viewW - 14 - 5 * 27, y0 = 30;
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; rr(ctx, x0 - 8, y0 - 18, 5 * 27 + 10, 36, 10); ctx.fill();
+  const blink = wanted > 0 && crimeCd > 4 && Math.floor(time * 6) % 2;
   for (let i = 0; i < 5; i++) {
-    starPath(ctx, mx + 16 + i * 24, my + MM + 22, 9, -Math.PI / 2);
-    ctx.fillStyle = i < wanted ? '#ffd700' : 'rgba(255,255,255,0.18)';
+    starPath(ctx, x0 + 12 + i * 27, y0, 11, -Math.PI / 2);
+    ctx.fillStyle = i < wanted ? (blink ? '#ffffff' : '#ffd700') : 'rgba(255,255,255,0.16)';
     ctx.fill();
+    if (i < wanted) { ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 1.5; ctx.stroke(); }
+  }
+}
+function worldToScreen(x, y) { return { x: (x - cam.x - viewW / 2) * cam.zoom + viewW / 2, y: (y - cam.y - viewH / 2) * cam.zoom + viewH / 2 }; }
+function drawEdgeMarkers() {
+  const marks = [];
+  if (shop && wanted === 0) marks.push({ x: shop.doorX, y: shop.doorY ?? (shop.y + shop.h / 2), kind: 'shop' });
+  if (wanted > 0) for (const c of cars) if (c.ai === 'cop' && !c.wrecked && dist2(c.x, c.y, player.x, player.y) < 1500 * 1500) marks.push({ x: c.x, y: c.y, kind: 'cop' });
+  const mg = 30, cx = viewW / 2, cy = viewH / 2;
+  for (const m of marks) {
+    const sp = worldToScreen(m.x, m.y);
+    if (sp.x > mg && sp.x < viewW - mg && sp.y > mg + 40 && sp.y < viewH - mg) continue;   // и так видно
+    const dx = sp.x - cx, dy = sp.y - cy, k = Math.min((cx - mg) / Math.max(Math.abs(dx), 1e-3), (cy - mg) / Math.max(Math.abs(dy), 1e-3));
+    let px = cx + dx * k, py = cy + dy * k;
+    const a = Math.atan2(dy, dx);
+    // не залезать на панели HUD
+    if (px < 215 && py < 165) { if (Math.abs(dy) * viewW > Math.abs(dx) * viewH) px = 228; else py = 178; }
+    if (px > viewW - 160 && py < 62) py = 74;
+    if (player.state === 'driving' && px > viewW - 265 && py > viewH - 100) { if (Math.abs(dy) * viewW > Math.abs(dx) * viewH) px = viewW - 278; else py = viewH - 112; }
+    ctx.save(); ctx.translate(px, py);
+    if (m.kind === 'cop') {
+      ctx.rotate(a); ctx.fillStyle = Math.floor(time * 5) % 2 ? '#ff2d2d' : '#2d7dff';
+      ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-6, -7); ctx.lineTo(-3, 0); ctx.lineTo(-6, 7); ctx.closePath(); ctx.fill();
+    } else {
+      ctx.save(); ctx.rotate(a); ctx.fillStyle = '#ff5252';
+      ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(13, -7); ctx.lineTo(13, 7); ctx.closePath(); ctx.fill(); ctx.restore();
+      ctx.fillStyle = 'rgba(10,10,12,0.85)'; ctx.beginPath(); ctx.arc(0, 0, 12, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#ff5252'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(-6, -3.5, 11, 3.2); ctx.fillRect(-6, -1, 3.2, 6);   // пистолет
+      const dm = Math.round(Math.hypot(m.x - player.x, m.y - player.y) / 10);
+      ctx.font = 'bold 10px Arial'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff';
+      ctx.fillText(dm + ' м', 0, py > cy ? -17 : 24);
+    }
+    ctx.restore();
   }
 }
 function drawHUD() {
@@ -3605,7 +3926,8 @@ function drawHUD() {
     ctx.fillStyle = 'rgba(255,215,0,0.4)'; ctx.fillRect(viewW/2 - 60, 48, 120 * (combo.timer / 4), 4);
     ctx.textAlign = 'left';
   }
-  drawMinimap();
+  drawWantedStars();
+  drawEdgeMarkers();
   if (player.state === 'driving' && player.car) {
     const c = player.car;
     const kmh = Math.round(Math.hypot(c.vx, c.vy) * 0.45);
@@ -3616,6 +3938,14 @@ function drawHUD() {
     ctx.fillStyle = 'rgba(255,255,255,0.2)'; rr(ctx, viewW - 178, viewH - 34, 156, 10, 5); ctx.fill();
     ctx.fillStyle = ck > 0.4 ? '#3498db' : '#e74c3c';
     if (ck > 0) { rr(ctx, viewW - 178, viewH - 34, 156 * ck, 10, 5); ctx.fill(); }
+    // живая схема своей машины: видно вмятины, капот и каких дверей нет
+    ctx.fillStyle = 'rgba(0,0,0,0.45)'; rr(ctx, viewW - 252, viewH - 86, 56, 76, 10); ctx.fill();
+    ctx.save(); rr(ctx, viewW - 252, viewH - 86, 56, 76, 10); ctx.clip();
+    ctx.translate(viewW - 224, viewH - 48); ctx.scale(1.3, 1.3); ctx.rotate(-Math.PI / 2 - c.angle); ctx.translate(-c.x, -c.y);
+    drawCar(c); ctx.restore();
+    if (c.dmg && (c.dmg.doors[-1].st !== 'ok' || c.dmg.doors[1].st !== 'ok') && Math.floor(time * 2) % 2) {
+      ctx.font = 'bold 10px Arial'; ctx.textAlign = 'center'; ctx.fillStyle = '#ff8a65'; ctx.fillText('ДВЕРЬ!', viewW - 224, viewH - 90);
+    }
     ctx.textAlign = 'left';
   }
   if (bustedMeter > 0.05) {
@@ -3636,7 +3966,7 @@ function drawHUD() {
   if (hintT > 0) {
     ctx.globalAlpha = clamp(hintT, 0, 1);
     ctx.font = '13px Arial'; ctx.fillStyle = '#ffffff';
-    ctx.fillText('WASD — движение • E — в машину • ЛКМ — огонь • 1–5/Q/колесо — оружие • Space — удар/ручник • магазин оружия — значок на карте', 14, viewH - 14);
+    ctx.fillText('WASD — движение • E — в машину • ЛКМ — огонь • 1–5/Q/колесо — оружие • Space — удар/ручник • красная стрелка у края экрана — оружейный магазин', 14, viewH - 14);
     ctx.globalAlpha = 1;
   }
 }
@@ -3697,6 +4027,7 @@ function startDeath(kind) {
 }
 function updateWorld(dt) {
   updateCars(dt);
+  updateCarParts(dt);
   updatePeds(dt);
   updateBullets(dt);
   updateProjectiles(dt);
@@ -3950,6 +4281,7 @@ function update(dt) {
   hintT -= dt;
   updatePlayer(dt);
   updateCars(dt);
+  updateCarParts(dt);
   updatePeds(dt);
   updatePolice(dt);
   updateBullets(dt);
