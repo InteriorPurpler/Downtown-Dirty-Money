@@ -25,7 +25,12 @@ jobs:
         working-directory: godot
         run: |
           ../godot-bin --headless --import 2>&1 | tee import.log
-          ! grep -E "SCRIPT ERROR|Parse Error" import.log
+          timeout 25 ../godot-bin --headless --quit-after 600 2>&1 | tee run.log || true
+          cat import.log run.log | grep -E -A2 "ERROR|Error|error" | head -c 60000 > err.txt || true
+          if [ -s err.txt ]; then
+            python3 -c "import sys;d=open('err.txt').read().replace('%','%25').replace('\r','').replace('\n','%0A');print('::error title=godot-log::'+d)"
+            exit 1
+          fi
       - name: Экспорт
         working-directory: godot
         run: |
