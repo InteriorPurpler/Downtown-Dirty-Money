@@ -1914,7 +1914,7 @@ function heldGeom(w) {
   return w.top && w.top.two ? { x0: 3, y: 2.6 } : { x0: 10.5, y: 1.6 };
 }
 function aimPoint() {
-  if (!isTouch) return { x: cam.x + mouse.x, y: cam.y + mouse.y };
+  if (!isTouch) return screenToWorld(mouse.x, mouse.y);
   const a = player.state === 'driving' && player.car ? player.car.angle : player.angle;
   return { x: player.x + Math.cos(a) * 260, y: player.y + Math.sin(a) * 260 };
 }
@@ -2849,7 +2849,7 @@ function updatePlayer(dt) {
       player.y = c.y + (player.y - c.y) / d * rr;
     }
   }
-  const mwx = cam.x + mouse.x, mwy = cam.y + mouse.y;
+  const mw = screenToWorld(mouse.x, mouse.y), mwx = mw.x, mwy = mw.y;
   if (!isTouch) player.angle = Math.atan2(mwy - player.y, mwx - player.x);
   else if (sp > 20) player.angle = Math.atan2(player.vy, player.vx);
   if (sp > 12) player.moveAng = Math.atan2(player.vy, player.vx);
@@ -2956,14 +2956,29 @@ function updateHydrants(dt) {
 }
 
 // ================= КАМЕРА =================
+// Камера ближе к герою: пешком — крупный план, в машине отъезжает по мере разгона.
+// Масштаб подстраивается под размер экрана.
+const ZOOM_FOOT = 1.7, ZOOM_CAR = 1.5, ZOOM_FAST = 1.25;
+function camBaseZoom() {
+  const scr = clamp(Math.min(viewW, viewH) / 720, 0.9, 1.1);
+  let z = ZOOM_FOOT;
+  if (player && player.state === 'driving' && player.car) z = lerp(ZOOM_CAR, ZOOM_FAST, clamp(Math.hypot(player.car.vx, player.car.vy) / 420, 0, 1));
+  return z * scr;
+}
+// экранные координаты (мышь) → мировые с учётом масштаба
+function screenToWorld(sx, sy) {
+  return { x: cam.x + viewW / 2 + (sx - viewW / 2) / cam.zoom, y: cam.y + viewH / 2 + (sy - viewH / 2) / cam.zoom };
+}
 function updateCamera(dt) {
   let tx = player.x, ty = player.y;
   if (player.state === 'driving' && player.car) { tx += player.car.vx * 0.25; ty += player.car.vy * 0.25; }
-  else if (weaponDef().scope && !isTouch) { tx += (mouse.x - viewW / 2) * 0.55; ty += (mouse.y - viewH / 2) * 0.55; }
+  else if (weaponDef().scope && !isTouch) { tx += (mouse.x - viewW / 2) * 0.55 / cam.zoom; ty += (mouse.y - viewH / 2) * 0.55 / cam.zoom; }
+  cam.zoom = lerp(cam.zoom, camBaseZoom(), 1 - Math.exp(-dt * 2.2));
   cam.x = lerp(cam.x, tx - viewW / 2, dt * 6);
   cam.y = lerp(cam.y, ty - viewH / 2, dt * 6);
-  cam.x = clamp(cam.x, -60, Math.max(-60, WORLD - viewW + 60));
-  cam.y = clamp(cam.y, -60, Math.max(-60, WORLD - viewH + 60));
+  const hw = viewW / 2 / cam.zoom, hh = viewH / 2 / cam.zoom;
+  cam.x = clamp(cam.x + viewW / 2, hw - 60, Math.max(hw - 60, WORLD - hw + 60)) - viewW / 2;
+  cam.y = clamp(cam.y + viewH / 2, hh - 60, Math.max(hh - 60, WORLD - hh + 60)) - viewH / 2;
   cam.shake = Math.max(0, cam.shake - dt * 30);
 }
 
@@ -3562,7 +3577,7 @@ function drawMinimap() {
   ctx.beginPath(); ctx.arc(mx + player.x * s, my + player.y * s, 3.5, 0, TAU); ctx.fill();
   ctx.strokeStyle = '#000000'; ctx.lineWidth = 1; ctx.stroke();
   ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-  ctx.strokeRect(mx + cam.x * s, my + cam.y * s, viewW * s, viewH * s);
+  { const vw = viewW / cam.zoom, vh = viewH / cam.zoom; ctx.strokeRect(mx + (cam.x + viewW / 2 - vw / 2) * s, my + (cam.y + viewH / 2 - vh / 2) * s, vw * s, vh * s); }
   for (let i = 0; i < 5; i++) {
     starPath(ctx, mx + 16 + i * 24, my + MM + 22, 9, -Math.PI / 2);
     ctx.fillStyle = i < wanted ? '#ffd700' : 'rgba(255,255,255,0.18)';
@@ -3715,7 +3730,8 @@ function updateDying(dt) {
   const k = easeIO(clamp(d.t / 3.4, 0, 1));
   d.cx = lerp(d.cx, player.x, 1 - Math.exp(-dt * 2.6));
   d.cy = lerp(d.cy, player.y, 1 - Math.exp(-dt * 2.6));
-  cam.zoom = lerp(1, 1.9, k);
+  if (d.z0 === undefined) d.z0 = cam.zoom;
+  cam.zoom = lerp(d.z0, d.z0 * 1.75, k);
   cam.rot = d.rot * k;
   cam.x = d.cx - viewW / 2; cam.y = d.cy - viewH / 2;
   cam.shake = Math.max(0, cam.shake - dt * 14);
@@ -3756,7 +3772,7 @@ function doRespawn(kind) {
   });
   respawn = { kind, place: h, dir, baseAng: ang, t: 0, fee, chimed: false, opened: false, closed: false };
   gameState = 'respawn';
-  cam.zoom = 1.4; cam.rot = 0; cam.shake = 0;
+  cam.zoom = camBaseZoom() * 1.35; cam.rot = 0; cam.shake = 0;
   cam.x = h.doorX - viewW / 2; cam.y = h.doorY + 24 * dir - viewH / 2;
 }
 function updateRespawn(dt) {
@@ -3784,11 +3800,11 @@ function updateRespawn(dt) {
   }
   // камера: отъезд от крупного плана к обычному виду
   const k = easeIO(clamp((r.t - 0.4) / 4.4, 0, 1));
-  cam.zoom = lerp(1.4, 1, k);
+  cam.zoom = lerp(camBaseZoom() * 1.35, camBaseZoom(), k);
   cam.x = lerp(cam.x, player.x - viewW / 2, 1 - Math.exp(-dt * 3));
   cam.y = lerp(cam.y, player.y + 10 * r.dir - viewH / 2, 1 - Math.exp(-dt * 3));
   if (r.t >= 5) {
-    gameState = 'playing'; respawn = null; cam.zoom = 1; h.door = 0;
+    gameState = 'playing'; respawn = null; cam.zoom = camBaseZoom(); h.door = 0;
     Snd.muffle(0);
     const f = '$' + r.fee.toLocaleString('ru-RU');
     if (r.kind === 'busted') toast(r.fee > 0 ? 'Штраф за арест: −' + f : 'Отпустили под залог');
@@ -3911,7 +3927,7 @@ function initGame() {
   stats = { earned: 0, carsDestroyed: 0, pedsHit: 0, propsDestroyed: 0, deaths: 0, arrests: 0 };
   roadblockCd = 6;
   death = null; respawn = null; timeScale = 1;
-  cam.x = player.x - viewW / 2; cam.y = player.y - viewH / 2; cam.shake = 0; cam.zoom = 1; cam.rot = 0;
+  cam.x = player.x - viewW / 2; cam.y = player.y - viewH / 2; cam.shake = 0; cam.zoom = camBaseZoom(); cam.rot = 0;
   Snd.muffle(0);
 }
 
