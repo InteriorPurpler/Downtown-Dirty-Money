@@ -1,9 +1,9 @@
 ## Утилиты из index.html (rand, randi, clamp, lerp, choice, angDiff, lerpAngle, easing …)
 class_name U
+extends RefCounted
 
 ## маркер «аргумент не передан» (вместо вариадических функций Godot 4.5+)
 const _NA := &"__no_arg__"
-extends RefCounted
 
 static func rand(a: float, b: float) -> float:
 	return a + randf() * (b - a)

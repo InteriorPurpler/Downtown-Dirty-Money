@@ -14,6 +14,8 @@ for i, l in enumerate(lines):
     key = where + ' ' + msg
     if key in seen: continue
     seen.add(key); out.append(('W ' if m.group(1) == 'WARNING' else '') + where + ' — ' + msg)
+# первопричины — вперёд, каскад («не удалось загрузить/разрешить класс») — в конец
+out.sort(key=lambda e: (e.startswith('W '), any(x in e for x in ('Could not resolve', 'Failed to load script', 'Cannot infer the type'))))
 open('errors.txt', 'w').write('\n'.join(out))
 chunk = ''
 for e in out + ['']:
