@@ -13,6 +13,8 @@ for i, l in enumerate(lines):
     if m.group(1) == 'WARNING' and 'res://' not in where: continue
     key = where + ' ' + msg
     if key in seen: continue
+    # окружение CI-машины, а не проект: нет звуковой карты, нет Vulkan (Godot сам переходит на OpenGL)
+    if any(x in where for x in ('audio_driver_alsa', 'audio_driver_pulseaudio', 'rendering_context_driver_vulkan', 'rendering_device_vulkan')): continue
     seen.add(key); out.append(('W ' if m.group(1) == 'WARNING' else '') + where + ' — ' + msg)
 # первопричины — вперёд, каскад («не удалось загрузить/разрешить класс») — в конец
 out.sort(key=lambda e: (e.startswith('W '), any(x in e for x in ('Could not resolve', 'Failed to load script', 'Cannot infer the type'))))
