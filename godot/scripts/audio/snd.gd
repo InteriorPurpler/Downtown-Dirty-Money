@@ -15,6 +15,9 @@ var siren_t := 0.0
 
 var _on := false
 var _cache := {}
+var _waiting := {}            # звук синтезируется в фоне: ключ → отложенные запуски
+var _silent := false          # прогрев кэша без воспроизведения
+var _tasks := {}              # ключ → id фоновой задачи (каждую обязательно дождаться)
 var _pool: Array = []
 var _def_o = null
 var _scream_t := -1.0
@@ -63,11 +66,19 @@ func init() -> void:
 	AudioServer.add_bus_effect(echo, dl)
 	_bus("Dry", "Master")
 	_bus("Music", "Master")
+	# панорама — шинами с AudioEffectPanner: звук синтезируется один раз (моно), а не заново для каждой точки
+	for k in range(-5, 6):
+		if k == 0: continue
+		var pb := _bus("Sfx_p%d" % k, "Sfx")
+		if AudioServer.get_bus_effect_count(pb) == 0:
+			var pn := AudioEffectPanner.new(); pn.pan = k / 5.0
+			AudioServer.add_bus_effect(pb, pn)
 	_bq_eng = _biquad('lowpass', 420, 0.7071)
 	_bq_skid = _biquad('bandpass', 900, 2)
 	_bq_rain_h = _biquad('highpass', 1400, 0.7071)
 	_bq_rain_l = _biquad('lowpass', 7500, 0.7071)
 	_init_loops()
+	_prewarm()
 
 func _bus(nm: String, send: String) -> int:
 	var i := AudioServer.get_bus_index(nm)
@@ -168,8 +179,15 @@ func _render_scream(fem: bool, f0: float, dur: float, vib_f: float, forms: Array
 		out[i] = y * g
 	return out
 
-func _to_stream(mono: PackedFloat32Array, pan) -> AudioStreamWAV:
+func _to_stream(mono: PackedFloat32Array, pan, stereo := true) -> AudioStreamWAV:
 	var n := mono.size()
+	if not stereo:
+		var mb := PackedByteArray(); mb.resize(n * 2)
+		for i in n:
+			mb.encode_s16(i * 2, int(clampf(mono[i], -1, 1) * 32767))
+		var ms := AudioStreamWAV.new()
+		ms.format = AudioStreamWAV.FORMAT_16_BITS; ms.stereo = false; ms.mix_rate = SR; ms.data = mb
+		return ms
 	var bytes := PackedByteArray(); bytes.resize(n * 4)
 	var gl := 1.0
 	var gr := 1.0
@@ -193,28 +211,78 @@ func _player() -> AudioStreamPlayer:
 	else: p.finished.connect(p.queue_free)
 	return p
 
-func _play(key: String, maker: Callable, dry, o) -> void:
+## Кэш звуков — только по «форме» звука. Громкость (зависит от расстояния) задаётся volume_db плеера,
+## панорама — шиной Sfx_p*, поэтому взрыв/выстрел/крик синтезируется один раз, а не при каждом
+## воспроизведении (раньше каждый взрыв заново считал ~60 тыс. сэмплов в GDScript → рывок 120–150 мс).
+func _play(key: String, maker: Callable, dry, o, vol := 1.0) -> void:
 	if o == null and not dry: o = _def_o
-	var pan = null
-	if o != null and U.g(o, "pan"): pan = snappedf(clampf(o.pan, -1, 1), 0.2)
-	var k := key + "|" + str(pan)
-	var s: AudioStreamWAV = _cache.get(k)
+	var pan := 0
+	if o != null and U.g(o, "pan"): pan = clampi(roundi(float(o.pan) * 5.0), -5, 5)
+	var s: AudioStreamWAV = _cache.get(key)
 	if s == null:
-		if _cache.size() > 400: _cache.clear()
-		s = _to_stream(maker.call(), pan)
-		_cache[k] = s
+		# новый звук считается в фоновом потоке — кадр не ждёт синтеза
+		if not _waiting.has(key):
+			_waiting[key] = []
+			_tasks[key] = WorkerThreadPool.add_task(func():
+				var st := _to_stream(maker.call(), null, false)
+				_sound_ready.call_deferred(key, st), not _silent)   # живые звуки — вперёд прогрева
+		if not _silent:
+			_waiting[key].append([dry, o, vol, pan])
+		return
+	if _silent: return
 	var delay: float = U.g(o, "delay") if o != null and U.g(o, "delay") else 0.0
 	var echo: float = U.g(o, "echo") if o != null and U.g(o, "echo") and not dry else 0.0
 	if delay > 0.005:
-		get_tree().create_timer(delay).timeout.connect(func(): _start(s, dry, echo))
-	else: _start(s, dry, echo)
+		get_tree().create_timer(delay).timeout.connect(func(): _start(s, dry, echo, vol, pan))
+	else: _start(s, dry, echo, vol, pan)
 
-func _start(s: AudioStreamWAV, dry, echo: float) -> void:
+func _sound_ready(key: String, s: AudioStreamWAV) -> void:
+	if _tasks.has(key):
+		WorkerThreadPool.wait_for_task_completion(_tasks[key])
+		_tasks.erase(key)
+	if _cache.size() > 400: _cache.clear()
+	_cache[key] = s
+	var reqs: Array = _waiting.get(key, [])
+	_waiting.erase(key)
+	for r in reqs:
+		var o = r[1]
+		var echo: float = U.g(o, "echo") if o != null and U.g(o, "echo") and not r[0] else 0.0
+		_start(s, r[0], echo, r[2], r[3])
+
+func _exit_tree() -> void:
+	for k in _tasks:
+		WorkerThreadPool.wait_for_task_completion(_tasks[k])
+	_tasks.clear()
+
+## Прогрев: частые звуки синтезируются в фоне сразу после запуска, чтобы первый взрыв/выстрел/крик
+## не ждал синтеза.
+func _prewarm() -> void:
+	_silent = true
+	for v in [1.0, 0.8, 0.6, 0.45, 0.3, 0.15]: explosion(null, null, v)
+	for t in ['pistol', 'deagle', 'shotgun', 'smg', 'rifle', 'sniper', 'flame', 'gl', 'rocket', 'swing', 'slash', 'throw', 'wave']: gun_sw(t)
+	for k in ['shotgun', 'smg', 'rifle', '']:
+		for v in [1.0, 0.5, 0.2]: npc_gun_v(v, k)
+	for i in 16: scream_v(i, 1.0, 0.0)
+	crash(0.1); crash(0.2); crash(0.4); punch(); thud(); coin(); click(); empty(); error(); hurt()
+	thunder(0.3); thunder(0.8); cop_shot(1.0); cop_shot(0.5)
+	_silent = false
+
+func _start(s: AudioStreamWAV, dry, echo: float, vol := 1.0, pan := 0) -> void:
 	var p := _player()
-	p.stream = s; p.bus = "Dry" if dry else "Sfx"; p.volume_db = 0; p.play()
+	p.stream = s
+	p.bus = "Dry" if dry else ("Sfx" if pan == 0 else "Sfx_p%d" % pan)
+	p.volume_db = linear_to_db(maxf(vol, 0.0001)); p.play()
 	if echo > 0:
 		var e := _player()
-		e.stream = s; e.bus = "Echo"; e.volume_db = linear_to_db(echo); e.play()
+		e.stream = s; e.bus = "Echo"; e.volume_db = linear_to_db(maxf(echo * vol, 0.0001)); e.play()
+
+## уровень синтеза: ближайшая степень двойки (огибающая зависит от громкости — так её форма почти не меняется)
+static func _lvl(v: float) -> float:
+	return pow(2.0, roundf(log(maxf(v, 0.002)) / log(2.0)))
+
+## частота фильтра шума — с шагом в четверть октавы
+static func _fq(f: float) -> float:
+	return roundf(pow(2.0, roundf(log(maxf(f, 20.0)) / log(2.0) * 4.0) / 4.0))
 
 # ---------- API как в игре ----------
 func tone(freq: float, dur: float, type = null, vol = null, slide_to = null, dry = null, opt = null) -> void:
@@ -222,17 +290,18 @@ func tone(freq: float, dur: float, type = null, vol = null, slide_to = null, dry
 	var ty: String = type if type else 'sine'
 	var v: float = vol if vol else 0.1
 	var fq := snappedf(freq, 1.0)
-	var vq := snappedf(v, 0.005)
+	var lv := _lvl(v)
 	var sl = snappedf(slide_to, 1.0) if slide_to else null
-	_play("t|%s|%s|%s|%s|%s" % [fq, snappedf(dur, 0.01), ty, vq, sl], func(): return _render_tone(fq, dur, ty, maxf(vq, 0.002), sl), dry, opt)
+	_play("t|%s|%s|%s|%s|%s" % [fq, snappedf(dur, 0.01), ty, lv, sl], func(): return _render_tone(fq, dur, ty, lv, sl), dry, opt, v / lv)
 
 func noise(dur: float, vol: float, freq = null, type = null, dry = null, opt = null) -> void:
 	if not _on or muted: return
 	var ty: String = type if type else 'lowpass'
 	var f: float = freq if freq else 800.0
-	var fq := snappedf(f, 50.0) if f > 1000 else snappedf(f, 10.0)
-	var vq := snappedf(vol, 0.01)
-	_play("n|%s|%s|%s|%s" % [snappedf(dur, 0.01), vq, fq, ty], func(): return _render_noise(dur, maxf(vq, 0.002), maxf(fq, 20.0), ty), dry, opt)
+	var fq := _fq(f)
+	var lv := _lvl(vol)
+	var du := snappedf(dur, 0.01)
+	_play("n|%s|%s|%s|%s" % [du, lv, fq, ty], func(): return _render_noise(du, lv, fq, ty), dry, opt, maxf(vol, 0.0) / lv)
 
 ## громкость и панорама источника относительно героя
 func at(x, y, range_ = null) -> Dictionary:
@@ -248,8 +317,8 @@ func crash(v) -> void:
 
 ## многослойный взрыв: треск ударной волны, удар, гул, раскатистый хвост с эхом и падающие обломки.
 ## Далёкие взрывы глуше и приходят с задержкой (скорость звука).
-func explosion(x = null, y = null) -> void:
-	var P := at(x, y, 2400)
+func explosion(x = null, y = null, pv = null) -> void:
+	var P := at(x, y, 2400) if pv == null else { "v": float(pv), "pan": 0.0 }
 	if P.v <= 0.01 or not _on: return
 	var v: float = 0.35 + P.v * 0.65
 	var far: float = 1 - P.v
@@ -259,7 +328,7 @@ func explosion(x = null, y = null) -> void:
 	tone(52, 1.7, 'sine', 0.42 * v, 19, false, o)
 	noise(1.0, 0.55 * v, 1500 - far * 1000, 'lowpass', false, o)
 	noise(2.6, 0.26 * v, 320, 'lowpass', false, o)
-	if P.v > 0.25:
+	if P.v > 0.25 and not _silent:
 		for k in 6:
 			_later(380 + k * U.rand(80, 200), func(): noise(0.05, 0.07 * v, U.rand(2200, 5200), 'bandpass', false, { "pan": clampf(P.pan + U.rand(-0.4, 0.4), -1, 1) }))
 
@@ -277,17 +346,20 @@ func scream(x = null, y = null) -> void:
 	if P.v < 0.03: return
 	if _clock - _scream_t < 0.12: return
 	_scream_t = _clock
-	var fem := randf() < 0.5
-	var f0 := snappedf(U.rand(520, 760) if fem else U.rand(290, 420), 10)
-	var dur := snappedf(U.rand(0.45, 0.95), 0.05)
-	var vib := snappedf(U.rand(5, 8.5), 0.5)
-	var forms := [[(980 if fem else 760) * snappedf(U.rand(0.9, 1.1), 0.05), 6, 1.0], [(1550 if fem else 1220) * snappedf(U.rand(0.9, 1.1), 0.05), 8, 0.7], [2900 * snappedf(U.rand(0.9, 1.1), 0.05), 10, 0.3]]
-	var vq := snappedf(P.v, 0.1)
-	_play("s|%s|%s|%s|%s|%s|%s" % [fem, f0, dur, vib, forms, vq], func():
-		var b := _render_scream(fem, f0, dur, vib, forms)
-		for i in b.size(): b[i] *= vq
-		return b
-	, false, { "pan": P.pan, "echo": 0.18 })
+	# банк из 16 голосов (8 женских, 8 мужских) со случайными, но постоянными параметрами:
+	# каждый синтезируется один раз, дальше берётся из кэша
+	scream_v(randi() % 16, P.v, P.pan)
+
+func scream_v(vi: int, pv: float, pan: float) -> void:
+	_play("s|%d" % vi, func():
+		var r := RandomNumberGenerator.new(); r.seed = 7919 * (vi + 1)
+		var fem := vi < 8
+		var f0 := snappedf(r.randf_range(520, 760) if fem else r.randf_range(290, 420), 10)
+		var dur := snappedf(r.randf_range(0.45, 0.95), 0.05)
+		var vib := snappedf(r.randf_range(5, 8.5), 0.5)
+		var forms := [[(980 if fem else 760) * r.randf_range(0.9, 1.1), 6, 1.0], [(1550 if fem else 1220) * r.randf_range(0.9, 1.1), 8, 0.7], [2900 * r.randf_range(0.9, 1.1), 10, 0.3]]
+		return _render_scream(fem, f0, dur, vib, forms)
+	, false, { "pan": pan, "echo": 0.18 }, pv)
 
 func thud() -> void:
 	tone(100, 0.15, 'sine', 0.25, 50); noise(0.1, 0.15, 500)
@@ -362,8 +434,11 @@ func cop_shot(v: float) -> void:
 func npc_gun(x, y, kind = null) -> void:
 	var P := at(x, y, 950)
 	if P.v < 0.03: return
-	var o := { "pan": P.pan, "echo": 0.35 + (1 - P.v) * 0.3 }
-	var v: float = 0.2 + 0.8 * P.v
+	npc_gun_v(P.v, kind, P.pan)
+
+func npc_gun_v(pv: float, kind = null, pan := 0.0) -> void:
+	var o := { "pan": pan, "echo": 0.35 + (1 - pv) * 0.3 }
+	var v: float = 0.2 + 0.8 * pv
 	if kind == 'shotgun': noise(0.24, 0.32 * v, 1200, 'lowpass', false, o)
 	elif kind == 'smg': noise(0.06, 0.16 * v, 3200, 'highpass', false, o)
 	elif kind == 'rifle': noise(0.1, 0.22 * v, 2200, 'highpass', false, o)

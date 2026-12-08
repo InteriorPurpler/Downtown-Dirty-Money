@@ -38,6 +38,7 @@ func _process(_dt: float) -> void:
 	var now := Time.get_ticks_usec()
 	if n > WARM:
 		ft.append((now - last) / 1000.0)
+		if OS.get_environment("PERF_SPIKES") != "" and (now - last) > 50000: print("[spike] %d %.0f ms state=%s gtex=%d wanted=%d" % [n, (now - last) / 1000.0, G.game_state, C2D._gtex.size(), G.wanted])
 		proc += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 		draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		objs += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)

@@ -649,35 +649,66 @@ func _fill_poly(pts: PackedVector2Array, convex: bool, st) -> void:
 	if recording:
 		rec.append({"op": "tri", "p": pts, "i": idx, "c": [c.r, c.g, c.b, c.a]})
 
-# Градиент как текстура (кэш по стопам, режиму и альфе): точнее для многоцветных и намного быстрее,
-# чем считать цвет в каждой вершине.
+# Градиент как текстура. Кэш по форме стопов: общая прозрачность (globalAlpha и максимум альфы стопов)
+# выносится в цвет вершин, цвета стопов квантуются — анимированные свечения не плодят новые текстуры
+# каждый кадр (раньше: до 100 генераций 96×96 за кадр → рывки по 50–300 мс).
 static var _gtex := {}
+static var _rbucket := PackedInt32Array()
+const _RS := 64
+var _grad_mul := 1.0
+
+func _grad_plain() -> bool:
+	return _cur_comp != "destination-out" and _cur_comp != "multiply"
+
 func _grad_tex(g: Grad, q: float) -> Texture2D:
-	var ga := snappedf(global_alpha, 0.02)
-	var key := "%s|%s|%s|%s|%s" % [g.radial, snappedf(q, 0.01), _cur_comp, ga, g.stops]
+	var plain := _grad_plain()
+	var m := 1.0
+	if plain:
+		m = 0.0
+		for st in g.stops: m = maxf(m, (st[1] as Color).a)
+		_grad_mul = m * global_alpha
+		if _grad_mul <= 0.002: return null
+	else:
+		_grad_mul = 1.0
+	var ga := 1.0 if plain else snappedf(global_alpha, 0.02)
+	var key := [g.radial, snappedf(q, 0.01), "" if plain else _cur_comp, ga]
+	var qs: Array = []
+	for st in g.stops:
+		var c: Color = st[1]
+		var qc := Color(roundf(c.r * 64) / 64, roundf(c.g * 64) / 64, roundf(c.b * 64) / 64, roundf(c.a / m * 32) / 32)
+		key.append(snappedf(st[0], 0.01)); key.append(qc)
+		qs.append([st[0], qc])
 	var tex: Texture2D = _gtex.get(key)
 	if tex: return tex
+	var qg := Grad.new(); qg.stops = qs
+	var n := 129 if g.radial else 256
+	var tb := PackedByteArray(); tb.resize(n * 4)
+	for i in n:
+		var c: Color
+		if g.radial:
+			c = qg.at_t((i / 128.0 * 1.5 - q) / maxf(0.0001, 1.0 - q))
+		else:
+			c = qg.at_t((i + 0.5) / 256.0)
+		c.a *= ga
+		c = _cc(c)
+		tb[i * 4] = c.r8; tb[i * 4 + 1] = c.g8; tb[i * 4 + 2] = c.b8; tb[i * 4 + 3] = c.a8
 	var img: Image
 	if g.radial:
-		var S := 96
-		img = Image.create(S, S, false, Image.FORMAT_RGBA8)
-		var h := S * 0.5
-		var cols := []
-		for i in 129:
-			var d := i / 128.0 * 1.5
-			var c := g.at_t((d - q) / maxf(0.0001, 1.0 - q)); c.a *= ga
-			cols.append(_cc(c))
-		for y in S:
-			for x in S:
-				var d := Vector2(x + 0.5 - h, y + 0.5 - h).length() / h
-				img.set_pixel(x, y, cols[mini(128, int(d / 1.5 * 128.0 + 0.5))])
+		if _rbucket.is_empty():
+			var h := _RS * 0.5
+			_rbucket.resize(_RS * _RS)
+			for y in _RS:
+				for x in _RS:
+					var d := Vector2(x + 0.5 - h, y + 0.5 - h).length() / h
+					_rbucket[y * _RS + x] = mini(128, int(d / 1.5 * 128.0 + 0.5)) * 4
+		var data := PackedByteArray(); data.resize(_RS * _RS * 4)
+		for i in _RS * _RS:
+			data.encode_u32(i * 4, tb.decode_u32(_rbucket[i]))
+		img = Image.create_from_data(_RS, _RS, false, Image.FORMAT_RGBA8, data)
 	else:
-		img = Image.create(256, 1, false, Image.FORMAT_RGBA8)
-		for x in 256:
-			var c := g.at_t((x + 0.5) / 256.0); c.a *= ga
-			img.set_pixel(x, 0, _cc(c))
+		img = Image.create_from_data(256, 1, false, Image.FORMAT_RGBA8, tb)
 	tex = ImageTexture.create_from_image(img)
-	if _gtex.size() > 400: _gtex.clear()
+	if _gtex.size() > 600: _gtex.clear()
 	_gtex[key] = tex
 	return tex
 
@@ -686,14 +717,13 @@ func _fill_grad(pts: PackedVector2Array, idx: PackedInt32Array, g: Grad) -> void
 	var concentric := not g.radial or (absf(g.x0 - g.x1) < 0.01 and absf(g.y0 - g.y1) < 0.01 and g.r1 > 0.01)
 	if concentric and _cur_comp != "saturation" and not recording:
 		var UV := PackedVector2Array(); UV.resize(pts.size())
-		var W := PackedColorArray(); W.resize(pts.size()); W.fill(Color.WHITE)
-		var tex: Texture2D
+		var tex: Texture2D = _grad_tex(g, g.r0 / g.r1 if g.radial else 0.0)
+		if tex == null: return
+		var W := PackedColorArray(); W.resize(pts.size()); W.fill(Color(1, 1, 1, _grad_mul))
 		if g.radial:
-			tex = _grad_tex(g, g.r0 / g.r1)
 			var c1 := Vector2(g.x1, g.y1); var k := 1.0 / (2.0 * g.r1)
 			for j in pts.size(): UV[j] = (inv * pts[j] - c1) * k + Vector2(0.5, 0.5)
 		else:
-			tex = _grad_tex(g, 0)
 			var v := Vector2(g.x1 - g.x0, g.y1 - g.y0); var l2 := maxf(0.000001, v.length_squared()); var p0 := Vector2(g.x0, g.y0)
 			for j in pts.size(): UV[j] = Vector2((inv * pts[j] - p0).dot(v) / l2, 0.5)
 		if not _bI.is_empty(): _flush()

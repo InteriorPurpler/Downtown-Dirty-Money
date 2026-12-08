@@ -40,6 +40,7 @@ jobs:
       - name: Автотест (весь сценарий, headless)
         working-directory: godot
         run: |
+          set -o pipefail   # падение процесса (например, при выходе) — тоже ошибка
           timeout 600 ../godot-bin --headless --fixed-fps 30 res://tests/autotest.tscn 2>&1 | tee autotest.log
           grep -q "ГОТОВО" autotest.log
           python3 tools/ci_errors.py autotest.log
@@ -112,9 +113,10 @@ jobs:
         working-directory: godot
         run: |
           ../godot-bin --headless --import > import.log 2>&1 || true
-          timeout 600 ../godot-bin --headless --fixed-fps 30 res://tests/autotest.tscn > autotest.log 2>&1 || true
+          code=0; timeout 600 ../godot-bin --headless --fixed-fps 30 res://tests/autotest.tscn > autotest.log 2>&1 || code=$?
           cat import.log autotest.log > all.log
           ok=$(grep -c "ГОТОВО" autotest.log || true)
+          [ $code = 0 ] || { echo "::error title=godot ${{ matrix.ver }}::процесс завершился с кодом $code"; ok=0; }
           python3 tools/ci_errors.py all.log > /dev/null || true
           echo "::notice title=godot ${{ matrix.ver }}::автотест пройден: $ok; ошибок: $(grep -vc '^W ' errors.txt || true)%0A$(head -c 2500 errors.txt | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
           [ "$ok" = 1 ] && python3 tools/ci_errors.py all.log
