@@ -984,7 +984,7 @@ for (const [name, M] of Object.entries(mods)) {
   text = text.replace('if not p.alive or abs(p.x - vx) > R or abs(p.y - vy) > R:', 'if not p.alive or not Cam.on_screen(p.x, p.y, 120):');
   // особые здания (гараж, банк) — сущности Bld, как остальные дома
   text = text.replace(/^(\t\tvar [gb] = )(\{ "x": .*"(?:garageB|bankB)": true \})$/gm, '$1Ent.Bld.new().fill($2)');
-  text = text.replace('draw_ped(U.assign({}, A.victim,', 'draw_ped(U.assign(Obj.new(), A.victim,');   // копия водителя — как сущность (поля без значения → null)
+  text = text.replace('draw_ped(U.assign({}, A.victim,', 'draw_ped(U.assign(Ent.Ped.new(), A.victim,');   // копия водителя — как сущность (поля без значения → null)
   // clip() в Godot — отдельный проход отрисовки (CanvasGroup); для повреждений машины он нужен, только когда виден моторный отсек
   text = text.replace('\tG.ctx.save()\n\tcar_body_path(c)\n\tG.ctx.clip()\n',
     '\tvar bay = U.g(d, "hoodOff") or d.hood > 0.6\n' +

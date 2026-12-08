@@ -15,7 +15,7 @@ permissions:
 
 env:
   GODOT: "4.7.2"
-  BEFORE: "ba8a5fe"   # версия до исправления лагов — для сравнения
+  BEFORE: "ba8a5fefadf2b06d23c2c966135121dfbb611881"   # версия до исправления лагов — для сравнения
 
 jobs:
   export:
@@ -48,8 +48,8 @@ jobs:
       - name: Старая версия для сравнения (${{ env.BEFORE }})
         if: ${{ env.BEFORE != '' }}
         run: |
-          git fetch -q --depth=1 origin ${BEFORE}
-          git worktree add -f old FETCH_HEAD
+          git fetch -q --depth=1 origin ${BEFORE} || git fetch -q --unshallow origin
+          git worktree add -f old ${BEFORE}
           cp godot/tests/perf_real.* old/godot/tests/
           cd old/godot && ../../godot-bin --headless --import > /dev/null 2>&1 || true
       - name: Редактор — открыть проект, как пользователь (старая и новая версия)

@@ -332,7 +332,7 @@ func draw_ped(p):
 func draw_player():
 	var A = G.player.anim
 	if A and U.g(A, "victim"):
-		draw_ped(U.assign(Obj.new(), A.victim, { "state": "flee", "bubbleT": 1 if U.g(A.victim, "bubble") else 0 }))
+		draw_ped(U.assign(Ent.Ped.new(), A.victim, { "state": "flee", "bubbleT": 1 if U.g(A.victim, "bubble") else 0 }))
 	var f = Player.car_anim_fade()
 	if f <= 0.02:
 		return
