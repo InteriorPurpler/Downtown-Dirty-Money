@@ -181,28 +181,7 @@ func draw_umbrella(p):
 func draw_rain_screen():
 	var k = weather.rainK
 	if k > 0.02:
-		var want = floor(380 * k)
-		while len(rain_drops) < want:
-			rain_drops.append({ "x": U.rand(-80, G.view_w + 80), "y": U.rand(-G.view_h, G.view_h), "l": U.rand(10, 22), "v": U.rand(900, 1300) })
-		if len(rain_drops) > want:
-			rain_drops.resize(want)
-		var wx = weather.wind
-		var dt = 1 / 60.0
-		G.ctx.stroke_style = U.cat("rgba(190,210,240,", 0.18 + 0.22 * k, ")")
-		G.ctx.line_width = 1
-		G.ctx.begin_path()
-		for d in rain_drops:
-			if G.game_state == "playing" or G.game_state == "menu" or G.game_state == "dialog":
-				d.y += d.v * dt
-				d.x += d.v * wx * dt
-			if d.y > G.view_h + 20 or d.x < -100 or d.x > G.view_w + 100:
-				d.y = U.rand(-60, -10)
-				d.x = U.rand(-80, G.view_w + 80)
-			G.ctx.move_to(d.x, d.y)
-			G.ctx.line_to(d.x - d.l * wx, d.y - d.l)
-		G.ctx.stroke()
-	else:
-		rain_drops.clear()
+		WeatherFx.draw_rain(k, weather.wind)
 	if weather.flash > 0:
 		G.ctx.fill_style = U.cat("rgba(225,235,255,", weather.flash * 0.55, ")")
 		G.ctx.fill_rect(0, 0, G.view_w, G.view_h)
@@ -225,7 +204,7 @@ func collect_lights():
 	var L = []
 	var nk = night_k()
 	var wet = 1 + weather.rainK * 0.25
-	for p in G.props:
+	for p in Phys.light_props_in(G.cam.x + G.view_w / 2.0, G.cam.y + G.view_h / 2.0, G.view_w / 2.0 / float(G.cam.zoom) + 140, G.view_h / 2.0 / float(G.cam.zoom) + 140):
 		if not p.alive or not in_view(p.x, p.y, 140):
 			continue
 		if p.type == "lamp":
@@ -287,62 +266,9 @@ func collect_lights():
 	L.append({ "x": G.player.x, "y": G.player.y, "r": 95, "a": 0.4, "col": null, "glow": null, "cone": null })
 	return L
 
-func punch_light(g, l, alpha_mul):
-	var a = l.a * alpha_mul
-	if U.g(l, "cone"):
-		g.save()
-		g.translate(l.x, l.y)
-		g.rotate(l.cone.ang)
-		var gr = g.create_radial_gradient(0, 0, 3, 0, 0, l.r)
-		gr.add_color_stop(0, U.cat("rgba(0,0,0,", a, ")"))
-		gr.add_color_stop(0.55, U.cat("rgba(0,0,0,", a * 0.55, ")"))
-		gr.add_color_stop(1, "rgba(0,0,0,0)")
-		g.fill_style = gr
-		g.begin_path()
-		g.move_to(0, -3)
-		g.line_to(l.r, -l.r * l.cone.spread)
-		g.quadratic_curve_to(l.r * 1.12, 0, l.r, l.r * l.cone.spread)
-		g.line_to(0, 3)
-		g.close_path()
-		g.fill()
-		g.restore()
-	else:
-		var gr = g.create_radial_gradient(l.x, l.y, 0, l.x, l.y, l.r)
-		gr.add_color_stop(0, U.cat("rgba(0,0,0,", a, ")"))
-		gr.add_color_stop(0.5, U.cat("rgba(0,0,0,", a * 0.6, ")"))
-		gr.add_color_stop(1, "rgba(0,0,0,0)")
-		g.fill_style = gr
-		g.fill_rect(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2)
+# punch_light — см. ручную реализацию
 
-func glow_light(l, k):
-	if not U.g(l, "col") or not U.g(l, "glow"):
-		return
-	var a = l.glow * k
-	if a < 0.01:
-		return
-	if U.g(l, "cone"):
-		G.ctx.save()
-		G.ctx.translate(l.x, l.y)
-		G.ctx.rotate(l.cone.ang)
-		var gr = G.ctx.create_radial_gradient(0, 0, 2, 0, 0, l.r)
-		gr.add_color_stop(0, U.cat("rgba(", l.col, ",", a, ")"))
-		gr.add_color_stop(1, U.cat("rgba(", l.col, ",0)"))
-		G.ctx.fill_style = gr
-		G.ctx.begin_path()
-		G.ctx.move_to(0, -3)
-		G.ctx.line_to(l.r, -l.r * l.cone.spread)
-		G.ctx.quadratic_curve_to(l.r * 1.12, 0, l.r, l.r * l.cone.spread)
-		G.ctx.line_to(0, 3)
-		G.ctx.close_path()
-		G.ctx.fill()
-		G.ctx.restore()
-	else:
-		var r = l.r * 0.75
-		var gr = G.ctx.create_radial_gradient(l.x, l.y, 0, l.x, l.y, r)
-		gr.add_color_stop(0, U.cat("rgba(", l.col, ",", a, ")"))
-		gr.add_color_stop(1, U.cat("rgba(", l.col, ",0)"))
-		G.ctx.fill_style = gr
-		G.ctx.fill_rect(l.x - r, l.y - r, r * 2, r * 2)
+# glow_light — см. ручную реализацию
 
 # темнота с «дырками» от источников света + цветное свечение + оттенок заката/рассвета
 func draw_lighting():
@@ -498,3 +424,73 @@ func light_layer_begin(W, H):
 
 func draw_light_layer():
 	G.ctx.draw_texture(_light_vp.get_texture(), 0, 0, G.view_w, G.view_h)
+
+## «дырка» в темноте и цветное свечение — как в index.html, но цвета передаются готовыми Color,
+## без сборки и разбора строк "rgba(…)" (их альфа меняется каждый кадр, кэш цветов не помогает)
+var _lcol := {}
+func _light_rgb(s) -> Color:
+	var c = _lcol.get(s)
+	if c == null:
+		var p: PackedStringArray = String(s).split(",")
+		c = Color(int(p[0]) / 255.0, int(p[1]) / 255.0, int(p[2]) / 255.0)
+		_lcol[s] = c
+	return c
+
+func _cone_path(g, l) -> void:
+	g.begin_path()
+	g.move_to(0, -3)
+	g.line_to(l.r, -l.r * l.cone.spread)
+	g.quadratic_curve_to(l.r * 1.12, 0, l.r, l.r * l.cone.spread)
+	g.line_to(0, 3)
+	g.close_path()
+
+func punch_light(g, l, alpha_mul):
+	var a: float = l.a * alpha_mul
+	if U.g(l, "cone"):
+		g.save()
+		g.translate(l.x, l.y)
+		g.rotate(l.cone.ang)
+		var gr = g.create_radial_gradient(0, 0, 3, 0, 0, l.r)
+		gr.add_color_stop(0, Color(0, 0, 0, a))
+		gr.add_color_stop(0.55, Color(0, 0, 0, a * 0.55))
+		gr.add_color_stop(1, Color(0, 0, 0, 0))
+		g.fill_style = gr
+		_cone_path(g, l)
+		g.fill()
+		g.restore()
+	else:
+		var gr = g.create_radial_gradient(l.x, l.y, 0, l.x, l.y, l.r)
+		gr.add_color_stop(0, Color(0, 0, 0, a))
+		gr.add_color_stop(0.5, Color(0, 0, 0, a * 0.6))
+		gr.add_color_stop(1, Color(0, 0, 0, 0))
+		g.fill_style = gr
+		g.fill_rect(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2)
+
+func glow_light(l, k):
+	if not U.g(l, "col") or not U.g(l, "glow"):
+		return
+	var a: float = l.glow * k
+	if a < 0.01:
+		return
+	var c0 := _light_rgb(l.col)
+	var c1 := Color(c0, 0.0)
+	c0.a = a
+	var g = G.ctx
+	if U.g(l, "cone"):
+		g.save()
+		g.translate(l.x, l.y)
+		g.rotate(l.cone.ang)
+		var gr = g.create_radial_gradient(0, 0, 2, 0, 0, l.r)
+		gr.add_color_stop(0, c0)
+		gr.add_color_stop(1, c1)
+		g.fill_style = gr
+		_cone_path(g, l)
+		g.fill()
+		g.restore()
+	else:
+		var r: float = l.r * 0.75
+		var gr = g.create_radial_gradient(l.x, l.y, 0, l.x, l.y, r)
+		gr.add_color_stop(0, c0)
+		gr.add_color_stop(1, c1)
+		g.fill_style = gr
+		g.fill_rect(l.x - r, l.y - r, r * 2, r * 2)

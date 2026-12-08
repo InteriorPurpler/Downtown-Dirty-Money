@@ -380,7 +380,7 @@ func update_bullets(dt):
 					dead = true
 					break
 		if not dead:
-			for p in G.props:
+			for p in Phys.props_around(b.x, b.y):
 				if not p.alive:
 					continue
 				if U.dist2(b.x, b.y, p.x, p.y) < (p.r + 4) * (p.r + 4):

@@ -6,7 +6,7 @@ func draw_props():
 	var vx = G.cam.x + G.view_w / 2.0
 	var vy = G.cam.y + G.view_h / 2.0
 	var R = max(G.view_w, G.view_h) / float(min(1, G.cam.zoom)) * 0.75 + 40
-	for p in G.props:
+	for p in Phys.props_visible(120):
 		if not p.alive or not Cam.on_screen(p.x, p.y, 120):
 			continue
 		G.ctx.save()
@@ -378,37 +378,39 @@ func draw_car(c):
 	wheel.call(-wx, wy, 0)
 	var dm = c.dmg
 	var P = null
-	G.ctx.fill_style = body
-	if dm:
-		P = CarDraw.car_body_path(c)
-	else:
-		G.ctx.rr(-c.len / 2.0, -c.wid / 2.0, c.len, c.wid, 7)
-	G.ctx.fill()
-	G.ctx.stroke_style = "rgba(0,0,0,0.35)"
-	G.ctx.line_width = 2
-	G.ctx.stroke()
-	G.ctx.stroke_style = "rgba(0,0,0,0.2)"
-	G.ctx.line_width = 1.5
-	if not dm or not U.g(dm, "hoodOff") and dm.hood <= 0.6:
-		G.ctx.begin_path()
-		G.ctx.move_to(c.len * 0.18, -c.wid / 2.0 + 3)
-		G.ctx.line_to(c.len * 0.18, c.wid / 2.0 - 3)
+	if dm or not G.ctx.geo_begin("%s|%s|%s" % [body, c.len, c.wid]):
+		G.ctx.fill_style = body
+		if dm:
+			P = CarDraw.car_body_path(c)
+		else:
+			G.ctx.rr(-c.len / 2.0, -c.wid / 2.0, c.len, c.wid, 7)
+		G.ctx.fill()
+		G.ctx.stroke_style = "rgba(0,0,0,0.35)"
+		G.ctx.line_width = 2
 		G.ctx.stroke()
-	if dm:
-		CarDraw.draw_car_damage(c, body, P)
-	G.ctx.fill_style = "rgba(20,30,45,0.85)"
-	G.ctx.rr(-c.len * 0.24, -c.wid * 0.38, c.len * 0.42, c.wid * 0.76, 5)
-	G.ctx.fill()
-	G.ctx.fill_style = "rgba(140,200,235,0.7)"
-	G.ctx.rr(c.len * 0.14, -c.wid * 0.36, c.len * 0.1, c.wid * 0.72, 3)
-	G.ctx.fill()
-	G.ctx.rr(-c.len * 0.3, -c.wid * 0.36, c.len * 0.08, c.wid * 0.72, 3)
-	G.ctx.fill()
-	G.ctx.fill_style = "rgba(255,255,255,0.14)"
-	G.ctx.rr(-c.len * 0.2, -c.wid * 0.3, c.len * 0.3, c.wid * 0.6, 4)
-	G.ctx.fill()
-	if dm:
-		CarDraw.draw_car_glass_damage(c)
+		G.ctx.stroke_style = "rgba(0,0,0,0.2)"
+		G.ctx.line_width = 1.5
+		if not dm or not U.g(dm, "hoodOff") and dm.hood <= 0.6:
+			G.ctx.begin_path()
+			G.ctx.move_to(c.len * 0.18, -c.wid / 2.0 + 3)
+			G.ctx.line_to(c.len * 0.18, c.wid / 2.0 - 3)
+			G.ctx.stroke()
+		if dm:
+			CarDraw.draw_car_damage(c, body, P)
+		G.ctx.fill_style = "rgba(20,30,45,0.85)"
+		G.ctx.rr(-c.len * 0.24, -c.wid * 0.38, c.len * 0.42, c.wid * 0.76, 5)
+		G.ctx.fill()
+		G.ctx.fill_style = "rgba(140,200,235,0.7)"
+		G.ctx.rr(c.len * 0.14, -c.wid * 0.36, c.len * 0.1, c.wid * 0.72, 3)
+		G.ctx.fill()
+		G.ctx.rr(-c.len * 0.3, -c.wid * 0.36, c.len * 0.08, c.wid * 0.72, 3)
+		G.ctx.fill()
+		G.ctx.fill_style = "rgba(255,255,255,0.14)"
+		G.ctx.rr(-c.len * 0.2, -c.wid * 0.3, c.len * 0.3, c.wid * 0.6, 4)
+		G.ctx.fill()
+		if dm:
+			CarDraw.draw_car_glass_damage(c)
+		G.ctx.geo_end()
 	if c.type == "police" and not c.wrecked:
 		G.ctx.fill_style = "#2c3e50"
 		G.ctx.rr(-c.len * 0.24, -c.wid * 0.38, c.len * 0.42, c.wid * 0.76, 5)

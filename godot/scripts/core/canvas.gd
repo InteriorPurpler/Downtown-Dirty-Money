@@ -16,8 +16,10 @@ class Grad:
 	var r1 := 0.0
 	var stops: Array = []   # [[t, Color], ...]
 	func add_color_stop(t: float, col) -> void:
+		var n := stops.size()
 		stops.append([t, C2D.col(col)])
-		stops.sort_custom(func(a, b): return a[0] < b[0])
+		if n > 0 and t < stops[n - 1][0]:   # обычно стопы идут по порядку — сортировка не нужна
+			stops.sort_custom(func(a, b): return a[0] < b[0])
 	func at(p: Vector2) -> Color:
 		var t := 0.0
 		if radial:
@@ -115,6 +117,7 @@ static func col(c) -> Color:
 		out = Color(0, 0, 0, 0)
 	else:
 		out = Color.from_string(t, Color(0, 0, 0, 1))
+	if _col_cache.size() > 4000: _col_cache.clear()
 	_col_cache[s] = out
 	return out
 
@@ -144,6 +147,8 @@ var font_str := "10px sans-serif"
 var text_align := "start"
 var text_baseline := "alphabetic"
 var line_dash := PackedFloat32Array()
+## прямоугольник видимой области слоя в его пикселях; пустой — без отсечения
+var cull := Rect2()
 var line_dash_offset := 0.0
 var xf := Transform2D.IDENTITY
 var _stack: Array = []
@@ -211,10 +216,42 @@ static func flush_all() -> void:
 
 func _flush() -> void:
 	_queued = false
+	if _geo_key != null: _geo_ok = false   # посреди записи кэша ушла команда — такую запись не сохраняем
 	if _bI.is_empty():
 		return
 	RenderingServer.canvas_item_add_triangle_array(_item, _bI, _bP, _bC)
 	_bP.clear(); _bC.clear(); _bI.clear()
+
+## Кэш геометрии («display list»): неизменная часть рисунка (например, кузов целой машины) один раз
+## записывается как набор треугольников в локальных координатах, а дальше выводится одной нативной операцией
+## (матрица × массив точек) и одной командой отрисовки — вместо десятков вызовов rr/arc/fill в GDScript.
+##   if not ctx.geo_begin(ключ):
+##       …обычная отрисовка…
+##       ctx.geo_end()
+static var _geo := {}
+var _geo_key = null
+var _geo_inv := Transform2D.IDENTITY
+var _geo_ok := false
+
+func geo_begin(key) -> bool:
+	if recording or global_alpha != 1.0 or composite != "source-over":
+		return false
+	_sync_comp()
+	if not _bI.is_empty(): _flush()
+	var e = _geo.get(key)
+	if e != null:
+		RenderingServer.canvas_item_add_triangle_array(_item, e[2], xf * (e[0] as PackedVector2Array), e[1])
+		return true
+	_geo_key = key; _geo_inv = xf.affine_inverse(); _geo_ok = true
+	return false
+
+func geo_end() -> void:
+	if _geo_key == null:
+		return
+	if _geo_ok and not _bI.is_empty():
+		if _geo.size() > 400: _geo.clear()
+		_geo[_geo_key] = [_geo_inv * _bP, _bC.duplicate(), _bI.duplicate()]
+	_geo_key = null
 
 func _bq() -> void:
 	if not _queued:
@@ -258,6 +295,23 @@ func _b_circle(p: Vector2, r: float, c: Color) -> void:
 
 ## Линия шириной w со сглаживанием (по 1 px прозрачной каймы с каждой стороны) и стыками «митра».
 func _b_line(src: PackedVector2Array, w: float, c: Color, square: bool) -> void:
+	if src.size() == 2:
+		var a := src[0]; var e := src[1]
+		var dv := e - a
+		var ln := dv.length()
+		if ln < 0.01: return
+		dv /= ln
+		var h2 := w * 0.5
+		if square: a -= dv * h2; e += dv * h2
+		var nv := Vector2(-dv.y, dv.x)
+		var no := nv * (h2 + 0.5); var nc := nv * maxf(h2 - 0.5, 0.0)
+		var b0 := _bP.size()
+		_bP.append_array(PackedVector2Array([a + no, a + nc, a - nc, a - no, e + no, e + nc, e - nc, e - no]))
+		var t := Color(c.r, c.g, c.b, 0.0)
+		_bC.append_array(PackedColorArray([t, c, c, t, t, c, c, t]))
+		_bI.append_array(PackedInt32Array([b0, b0 + 1, b0 + 5, b0, b0 + 5, b0 + 4, b0 + 1, b0 + 2, b0 + 6, b0 + 1, b0 + 6, b0 + 5, b0 + 2, b0 + 3, b0 + 7, b0 + 2, b0 + 7, b0 + 6]))
+		_bq()
+		return
 	var pts := PackedVector2Array()
 	pts.append(src[0])
 	for k in range(1, src.size()):
@@ -395,6 +449,20 @@ func draw_layer(layer: C2D, alpha := 1.0) -> void:
 		rec.append({"op": "image", "layer": layer.get_instance_id(), "xf": [xf.x.x, xf.x.y, xf.y.x, xf.y.y, xf.origin.x, xf.origin.y]})
 	_new_item()
 
+## Прямоугольник с шейдерным материалом в текущем месте порядка отрисовки (дождь и т. п. — вся работа на GPU).
+func draw_shader_rect(mat: Material, x: float, y: float, w: float, h: float) -> void:
+	if recording:
+		return
+	_new_item()
+	var i := _used - 1
+	if _pool_mat[i] != mat.get_rid():
+		RenderingServer.canvas_item_set_material(_item, mat.get_rid())
+		_pool_mat[i] = mat.get_rid()
+	RenderingServer.canvas_item_add_set_transform(_item, xf)
+	RenderingServer.canvas_item_add_rect(_item, Rect2(x, y, w, h), Color.WHITE)
+	RenderingServer.canvas_item_add_set_transform(_item, Transform2D.IDENTITY)
+	_new_item()
+
 ## Нарисовать текстуру (например, SubViewport) прямоугольником в текущей матрице — drawImage(canvas, x, y, w, h).
 func draw_texture(tex: Texture2D, x: float, y: float, w: float, h: float) -> void:
 	_new_item()
@@ -502,6 +570,16 @@ func ellipse(x: float, y: float, rx: float, ry: float, rot: float, a0: float, a1
 		else:
 			sweep = -fposmod(-sweep, TAU)
 	var n := _segs(maxf(rx, ry), sweep)
+	if full:
+		# T(x,y)·R(rot)·S(rx,ry)·R(a0) × единичная окружность — без цикла по точкам в GDScript
+		var L := Transform2D(rot, Vector2(rx, ry), 0.0, Vector2(x, y)) * Transform2D(a0, Vector2.ZERO)
+		if sweep < 0.0: L = L * Transform2D(Vector2(1, 0), Vector2(0, -1), Vector2.ZERO)
+		var u := _unit(n)
+		if _cur.size() > 0: _flush_sub()
+		_cur_convex = true
+		_cur.append_array((xf * L) * u)
+		_last = L * u[0]; _has_last = true
+		return
 	var pts := PackedVector2Array()
 	pts.resize(n + 1)
 	var cr := cos(rot)
@@ -521,6 +599,30 @@ func ellipse(x: float, y: float, rx: float, ry: float, rot: float, a0: float, a1
 		_cur_convex = true
 	_cur.append_array(dev)
 	_last = pts[n]; _has_last = true
+
+static var _utab := {}
+static func _unit(n: int) -> PackedVector2Array:
+	var u: PackedVector2Array = _utab.get(n, PackedVector2Array())
+	if u.is_empty():
+		u.resize(n + 1)
+		for i in n + 1: u[i] = Vector2(cos(TAU * i / n), sin(TAU * i / n))
+		_utab[n] = u
+	return u
+
+## четверти окружности для скруглённых углов: [правый верх, правый низ, левый низ, левый верх]
+static var _qtab := {}
+static func _quarters(n: int) -> Array:
+	var q: Array = _qtab.get(n, [])
+	if q.is_empty():
+		for k in 4:
+			var a0 := -PI / 2 + k * PI / 2
+			var arr := PackedVector2Array(); arr.resize(n + 1)
+			for i in n + 1:
+				var a := a0 + PI / 2 * i / n
+				arr[i] = Vector2(cos(a), sin(a))
+			q.append(arr)
+		_qtab[n] = q
+	return q
 
 func arc_to(x1: float, y1: float, x2: float, y2: float, r: float) -> void:
 	if not _has_last:
@@ -615,15 +717,10 @@ static func _sat_material() -> ShaderMaterial:
 
 func fill() -> void:
 	_sync_comp()
-	var subs := _subs.duplicate()
-	var conv := _convex.duplicate()
-	if _cur.size() > 0:
-		subs.append(_cur); conv.append(_cur_convex)
-	for i in subs.size():
-		var pts: PackedVector2Array = subs[i]
-		if pts.size() < 3:
-			continue
-		_fill_poly(pts, conv[i], fill_style)
+	for i in _subs.size():
+		var pts: PackedVector2Array = _subs[i]
+		if pts.size() >= 3: _fill_poly(pts, _convex[i], fill_style)
+	if _cur.size() >= 3: _fill_poly(_cur, _cur_convex, fill_style)
 
 func _fill_poly(pts: PackedVector2Array, convex: bool, st) -> void:
 	var idx: PackedInt32Array
@@ -716,16 +813,16 @@ func _fill_grad(pts: PackedVector2Array, idx: PackedInt32Array, g: Grad) -> void
 	var inv := xf.affine_inverse()
 	var concentric := not g.radial or (absf(g.x0 - g.x1) < 0.01 and absf(g.y0 - g.y1) < 0.01 and g.r1 > 0.01)
 	if concentric and _cur_comp != "saturation" and not recording:
-		var UV := PackedVector2Array(); UV.resize(pts.size())
+		var UV: PackedVector2Array
 		var tex: Texture2D = _grad_tex(g, g.r0 / g.r1 if g.radial else 0.0)
 		if tex == null: return
 		var W := PackedColorArray(); W.resize(pts.size()); W.fill(Color(1, 1, 1, _grad_mul))
 		if g.radial:
 			var c1 := Vector2(g.x1, g.y1); var k := 1.0 / (2.0 * g.r1)
-			for j in pts.size(): UV[j] = (inv * pts[j] - c1) * k + Vector2(0.5, 0.5)
+			UV = (Transform2D(Vector2(k, 0), Vector2(0, k), Vector2(0.5, 0.5) - c1 * k) * inv) * pts
 		else:
 			var v := Vector2(g.x1 - g.x0, g.y1 - g.y0); var l2 := maxf(0.000001, v.length_squared()); var p0 := Vector2(g.x0, g.y0)
-			for j in pts.size(): UV[j] = Vector2((inv * pts[j] - p0).dot(v) / l2, 0.5)
+			UV = (Transform2D(Vector2(v.x / l2, 0), Vector2(v.y / l2, 0), Vector2(-p0.dot(v) / l2, 0.5)) * inv) * pts
 		if not _bI.is_empty(): _flush()
 		RenderingServer.canvas_item_add_triangle_array(_item, idx, pts, W, UV, PackedInt32Array(), PackedFloat32Array(), tex.get_rid())
 		return
@@ -773,15 +870,11 @@ func stroke() -> void:
 	if c.a <= 0.002:
 		return
 	var w := line_width * _sf()
-	var subs := _subs.duplicate()
-	var cl := _closed.duplicate()
-	if _cur.size() > 0:
-		subs.append(_cur); cl.append(_cur_closed)
-	for i in subs.size():
-		var pts: PackedVector2Array = subs[i]
+	for i in _subs.size() + 1:
+		var pts: PackedVector2Array = _subs[i] if i < _subs.size() else _cur
 		if pts.size() < 2:
 			continue
-		if cl[i]:
+		if _closed[i] if i < _subs.size() else _cur_closed:
 			pts = pts.duplicate(); pts.append(pts[0])
 		if line_dash.size() > 0:
 			_dashed(pts, w, c)
@@ -826,17 +919,30 @@ func _dashed(pts: PackedVector2Array, w: float, c: Color) -> void:
 			left -= off; off = 0.0
 	var curp := PackedVector2Array()
 	if on: curp.append(pts[0])
+	var do_cull := cull.has_area() and not recording
+	var view := cull.grow(w + 2.0)
 	for i in range(1, pts.size()):
 		var a := pts[i - 1]
 		var b := pts[i]
 		var seg := a.distance_to(b)
 		var pos := 0.0
+		if do_cull and not view.intersects(Rect2(a, Vector2.ZERO).expand(b)):
+			# отрезок целиком за экраном: только продвигаем фазу пунктира, ничего не строим
+			while seg - pos > left:
+				pos += left
+				on = not on
+				pi = (pi + 1) % pattern.size()
+				left = pattern[pi] * sf
+			left -= (seg - pos)
+			curp = PackedVector2Array([b]) if on else PackedVector2Array()
+			continue
+		var vis_seg := not do_cull
 		while seg - pos > left:
 			pos += left
 			var p := a.lerp(b, pos / seg)
 			if on:
 				curp.append(p)
-				if curp.size() >= 2: _polyline(curp, w, c)
+				if curp.size() >= 2 and (vis_seg or view.intersects(Rect2(curp[0], Vector2.ZERO).expand(p))): _polyline(curp, w, c)
 				curp = PackedVector2Array()
 			else:
 				curp = PackedVector2Array([p])
@@ -959,6 +1065,20 @@ func create_linear_gradient(x0: float, y0: float, x1: float, y1: float) -> Grad:
 func rr(x: float, y: float, w: float, h: float, r: float) -> void:
 	begin_path()
 	r = minf(r, minf(absf(w), absf(h)) / 2.0)
+	if w > 0.0 and h > 0.0:
+		if r <= 0.01:
+			rect(x, y, w, h)
+			return
+		var q := _quarters(_segs(r, PI / 2))
+		var S := Vector2(r, r)
+		_cur = (xf * Transform2D(0.0, S, 0.0, Vector2(x + w - r, y + r))) * q[0]
+		_cur.append_array((xf * Transform2D(0.0, S, 0.0, Vector2(x + w - r, y + h - r))) * q[1])
+		_cur.append_array((xf * Transform2D(0.0, S, 0.0, Vector2(x + r, y + h - r))) * q[2])
+		_cur.append_array((xf * Transform2D(0.0, S, 0.0, Vector2(x + r, y + r))) * q[3])
+		_cur_closed = true; _cur_convex = true
+		_flush_sub()
+		_last = Vector2(x + r, y); _has_last = true
+		return
 	move_to(x + r, y)
 	arc_to(x + w, y, x + w, y + h, r)
 	arc_to(x + w, y + h, x, y + h, r)

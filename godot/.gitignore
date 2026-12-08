@@ -2,3 +2,6 @@
 export/
 *.import
 tests/shots/
+
+# звуки: настройки импорта (PCM, петли) хранятся в репозитории
+!assets/audio/sfx/*.import

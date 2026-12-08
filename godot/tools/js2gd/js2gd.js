@@ -993,6 +993,21 @@ for (const [name, M] of Object.entries(mods)) {
   text = text.replace(/\bpose\.after\(\)/g, 'pose.after.call()');
   text = text.replace(/(U\.later\([^\n]*?func\(\)): return /g, '$1: ');           // колбэк таймера ничего не возвращает
   text = text.replace(/\.measure_text\(((?:[^()]|\([^()]*\))*)\)\.width/g, '.measure_text($1)');   // C2D.measure_text сразу даёт ширину
+  // кузов целой машины (корпус, обводка, линия капота, стёкла) — из кэша геометрии C2D: один раз записали, дальше одна нативная операция
+  text = text.replace(/\n\tG\.ctx\.fill_style = body\n\tif dm:\n\t\tP = CarDraw\.car_body_path\(c\)\n([\s\S]*?)\tif dm:\n\t\tCarDraw\.draw_car_glass_damage\(c\)\n/, (m, mid) => {
+    const block = ('\tG.ctx.fill_style = body\n\tif dm:\n\t\tP = CarDraw.car_body_path(c)\n' + mid + '\tif dm:\n\t\tCarDraw.draw_car_glass_damage(c)\n')
+      .split('\n').map(l => l ? '\t' + l : l).join('\n');
+    return '\n\tif dm or not G.ctx.geo_begin("%s|%s|%s" % [body, c.len, c.wid]):\n' + block + '\t\tG.ctx.geo_end()\n';
+  });
+  // дождевые струи — шейдером (fx/weather_fx.gd) вместо ~380 линий за кадр
+  text = text.replace(/\t\tvar want = floor\(380 \* k\)\n[\s\S]*?\t\tG\.ctx\.stroke\(\)\n\telse:\n\t\train_drops\.clear\(\)\n/, '\t\tWeatherFx.draw_rain(k, weather.wind)\n');
+  // пуля против пропсов — через сетку Phys (раньше перебор всех ~560 пропсов на каждую пулю в каждом кадре)
+  text = text.replace('\t\tif not dead:\n\t\t\tfor p in G.props:\n', '\t\tif not dead:\n\t\t\tfor p in Phys.props_around(b.x, b.y):\n');
+  // источники света: только светящиеся пропсы из ячеек сетки в поле зрения (раньше — все ~600 пропсов каждый кадр)
+  text = text.replace('\tvar wet = 1 + weather.rainK * 0.25\n\tfor p in G.props:\n',
+    '\tvar wet = 1 + weather.rainK * 0.25\n\tfor p in Phys.light_props_in(G.cam.x + G.view_w / 2.0, G.cam.y + G.view_h / 2.0, G.view_w / 2.0 / float(G.cam.zoom) + 140, G.view_h / 2.0 / float(G.cam.zoom) + 140):\n');
+  // отрисовка пропсов: только из ячеек сетки в поле зрения, в исходном порядке
+  text = text.replace('\tfor p in G.props:\n\t\tif not p.alive or not Cam.on_screen(p.x, p.y, 120):\n', '\tfor p in Phys.props_visible(120):\n\t\tif not p.alive or not Cam.on_screen(p.x, p.y, 120):\n');
   fs.writeFileSync(outPath, text);
   console.log('wrote', M.path, G.lines.length);
 }

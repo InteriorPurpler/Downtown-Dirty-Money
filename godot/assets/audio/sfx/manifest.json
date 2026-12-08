@@ -1,0 +1,308 @@
+{
+	"alarm": {
+		"gain": 1.0
+	},
+	"busted_hit": {
+		"gain": 1.0
+	},
+	"card_tick": {
+		"gain": 1.0
+	},
+	"checkpoint": {
+		"gain": 1.0
+	},
+	"chime": {
+		"gain": 1.0
+	},
+	"click": {
+		"gain": 1.0
+	},
+	"coin": {
+		"gain": 1.0
+	},
+	"cop_shot": {
+		"gain": 1.0
+	},
+	"countdown": {
+		"gain": 1.0
+	},
+	"countdown_go": {
+		"gain": 1.0
+	},
+	"crash_hard": {
+		"gain": 1.0,
+		"v": 0.4
+	},
+	"crash_mid": {
+		"gain": 1.0,
+		"v": 0.22
+	},
+	"crash_soft": {
+		"gain": 1.0,
+		"v": 0.1
+	},
+	"door_whoosh": {
+		"gain": 1.0
+	},
+	"empty": {
+		"gain": 1.0
+	},
+	"error": {
+		"gain": 1.0
+	},
+	"explosion_far": {
+		"gain": 1.0,
+		"v": 0.48
+	},
+	"explosion_mid": {
+		"gain": 1.0,
+		"v": 0.7075
+	},
+	"explosion_near": {
+		"gain": 1.4632,
+		"v": 1.0
+	},
+	"garage": {
+		"gain": 1.0
+	},
+	"gun_deagle": {
+		"gain": 1.0
+	},
+	"gun_flame": {
+		"gain": 1.0
+	},
+	"gun_gl": {
+		"gain": 1.0
+	},
+	"gun_minigun": {
+		"gain": 1.0
+	},
+	"gun_pistol": {
+		"gain": 1.0
+	},
+	"gun_rifle": {
+		"gain": 1.0
+	},
+	"gun_rocket": {
+		"gain": 1.0
+	},
+	"gun_saw": {
+		"gain": 1.0
+	},
+	"gun_shotgun": {
+		"gain": 1.0
+	},
+	"gun_slash": {
+		"gain": 1.0
+	},
+	"gun_smg": {
+		"gain": 1.0
+	},
+	"gun_sniper": {
+		"gain": 1.0
+	},
+	"gun_swing": {
+		"gain": 1.0
+	},
+	"gun_throw": {
+		"gain": 1.0
+	},
+	"gun_wave": {
+		"gain": 1.0
+	},
+	"hurt": {
+		"gain": 1.0
+	},
+	"loop_engine": {
+		"base": 55.0,
+		"gain": 1.0309
+	},
+	"loop_rain": {
+		"gain": 1.4162
+	},
+	"loop_siren": {
+		"base": 700.0,
+		"gain": 1.0032
+	},
+	"loop_skid": {
+		"gain": 1.0
+	},
+	"mission_fail": {
+		"gain": 1.0
+	},
+	"mission_start": {
+		"gain": 1.0
+	},
+	"n_250_5000_highpass": {
+		"gain": 1.0,
+		"vol": 0.2
+	},
+	"n_400_2000_highpass": {
+		"gain": 1.0,
+		"vol": 0.2
+	},
+	"n_700_900_lowpass": {
+		"gain": 1.0,
+		"vol": 0.25
+	},
+	"npc_pistol": {
+		"gain": 1.0
+	},
+	"npc_rifle": {
+		"gain": 1.0
+	},
+	"npc_shotgun": {
+		"gain": 1.0
+	},
+	"npc_smg": {
+		"gain": 1.0
+	},
+	"phone": {
+		"gain": 1.0
+	},
+	"punch": {
+		"gain": 1.0
+	},
+	"radio_beep": {
+		"gain": 1.0
+	},
+	"radio_noise": {
+		"gain": 1.0
+	},
+	"scream_0": {
+		"gain": 1.0
+	},
+	"scream_1": {
+		"gain": 1.0
+	},
+	"scream_10": {
+		"gain": 1.0
+	},
+	"scream_11": {
+		"gain": 1.0
+	},
+	"scream_12": {
+		"gain": 1.0
+	},
+	"scream_13": {
+		"gain": 1.0
+	},
+	"scream_14": {
+		"gain": 1.0
+	},
+	"scream_15": {
+		"gain": 1.0
+	},
+	"scream_2": {
+		"gain": 1.0
+	},
+	"scream_3": {
+		"gain": 1.0
+	},
+	"scream_4": {
+		"gain": 1.0
+	},
+	"scream_5": {
+		"gain": 1.0
+	},
+	"scream_6": {
+		"gain": 1.0
+	},
+	"scream_7": {
+		"gain": 1.0
+	},
+	"scream_8": {
+		"gain": 1.0
+	},
+	"scream_9": {
+		"gain": 1.0
+	},
+	"slowmo": {
+		"gain": 1.0
+	},
+	"t_110_180_sawtooth_50": {
+		"base": 110.0,
+		"gain": 1.0,
+		"vol": 0.12
+	},
+	"t_120_80_sawtooth_0": {
+		"base": 120.0,
+		"gain": 1.0,
+		"vol": 0.04
+	},
+	"t_140_50_square_80": {
+		"base": 140.0,
+		"gain": 1.0,
+		"vol": 0.06
+	},
+	"t_150_60_square_90": {
+		"base": 150.0,
+		"gain": 1.0,
+		"vol": 0.08
+	},
+	"t_150_80_square_90": {
+		"base": 150.0,
+		"gain": 1.0,
+		"vol": 0.12
+	},
+	"t_160_180_sawtooth_50": {
+		"base": 160.0,
+		"gain": 1.0,
+		"vol": 0.12
+	},
+	"t_1800_60_square_0": {
+		"base": 1800.0,
+		"gain": 1.0,
+		"vol": 0.06
+	},
+	"t_220_60_square_120": {
+		"base": 220.0,
+		"gain": 1.0,
+		"vol": 0.07
+	},
+	"t_300_40_square_0": {
+		"base": 300.0,
+		"gain": 1.0,
+		"vol": 0.03
+	},
+	"t_300_80_square_150": {
+		"base": 300.0,
+		"gain": 1.0,
+		"vol": 0.06
+	},
+	"t_420_50_square_300": {
+		"base": 420.0,
+		"gain": 1.0,
+		"vol": 0.06
+	},
+	"t_500_150_square_800": {
+		"base": 500.0,
+		"gain": 1.0,
+		"vol": 0.1
+	},
+	"t_900_50_square_0": {
+		"base": 900.0,
+		"gain": 1.0,
+		"vol": 0.05
+	},
+	"thud": {
+		"gain": 1.0
+	},
+	"thunder_far": {
+		"gain": 1.0,
+		"v": 0.48
+	},
+	"thunder_near": {
+		"gain": 1.0,
+		"v": 0.9
+	},
+	"tick": {
+		"gain": 1.0
+	},
+	"tick_hi": {
+		"gain": 1.0
+	},
+	"wasted_hit": {
+		"gain": 1.0
+	}
+}

@@ -1,3 +1,4 @@
 ["toast","openShop","closeShop","buildShop","shopButton","shopBuy","refreshShop","restart","togglePause",
  "openSaves","closeSaves","slotButton","confirmThen","buildSlots","savesKey","hideMenus","toMainMenu","updateMenuNote","updatePauseNote","fmtDate",
- "drawLogos","loop","resize","bindBtn"]
+ "drawLogos","loop","resize","bindBtn",
+ "punchLight","glowLight"]
