@@ -159,7 +159,15 @@ var _last := Vector2.ZERO             # последняя точка в лок�
 var _has_last := false
 
 # слои: [parent RID] стек + текущий item
-var _items: Array = []                # все созданные за кадр item'ы (для очистки)
+# Пул canvas item'ов: создаются один раз и переиспользуются (canvas_item_clear), а не удаляются/создаются
+# заново каждый кадр — free/create сотен RID за кадр в RenderingServer заметно тормозит.
+var _pool: Array[RID] = []
+var _pool_parent: Array[RID] = []
+var _pool_mat: Array[RID] = []
+var _pool_xf: PackedByteArray = PackedByteArray()   # 1 — у item'а задана своя матрица
+var _used := 0
+var _clips: Array[RID] = []
+var _clips_used := 0
 var _parents: Array = []              # стек родителей (для clip)
 var _item: RID
 var _seq := 0
@@ -183,13 +191,24 @@ func _init(parent_item: RID = RID(), keep := false) -> void:
 
 func free_all() -> void:
 	clear_frame()
+	for it in _pool: RenderingServer.free_rid(it)
+	for it in _clips: RenderingServer.free_rid(it)
+	_pool.clear(); _clips.clear(); _used = 0; _clips_used = 0
 	RenderingServer.free_rid(root)
+
+## сколько item'ов занято в этом кадре (для замеров)
+func items_used() -> int:
+	return _used + _clips_used
 
 ## Начало кадра: всё, что было нарисовано, стирается.
 func clear_frame() -> void:
-	for it in _items:
-		RenderingServer.free_rid(it)
-	_items.clear()
+	for i in _used:
+		RenderingServer.canvas_item_clear(_pool[i])
+	for i in _clips_used:
+		RenderingServer.canvas_item_clear(_clips[i])
+		RenderingServer.canvas_item_set_visible(_clips[i], false)
+	_used = 0
+	_clips_used = 0
 	_parents = [root]
 	_seq = 0
 	_cur_comp = ""
@@ -209,18 +228,32 @@ func set_visible(v: bool) -> void:
 	RenderingServer.canvas_item_set_visible(root, v)
 
 func _new_item() -> void:
-	_item = RenderingServer.canvas_item_create()
-	RenderingServer.canvas_item_set_parent(_item, _parents.back())
+	var parent: RID = _parents.back()
+	var i := _used
+	if i == _pool.size():
+		_pool.append(RenderingServer.canvas_item_create())
+		_pool_parent.append(RID()); _pool_mat.append(RID()); _pool_xf.append(0)
+	_used += 1
+	_item = _pool[i]
+	if _pool_parent[i] != parent:
+		RenderingServer.canvas_item_set_parent(_item, parent)
+		_pool_parent[i] = parent
 	RenderingServer.canvas_item_set_draw_index(_item, _seq)
 	_seq += 1
-	_items.append(_item)
+	if _pool_xf[i]:
+		RenderingServer.canvas_item_set_transform(_item, Transform2D.IDENTITY)
+		_pool_xf[i] = 0
 	_cur_comp = composite
+	var mat := RID()
 	if composite == "lighter":
-		RenderingServer.canvas_item_set_material(_item, _add_mat.get_rid())
+		mat = _add_mat.get_rid()
 	elif composite == "destination-out" or composite == "multiply":
-		RenderingServer.canvas_item_set_material(_item, _mul_material().get_rid())
+		mat = _mul_material().get_rid()
 	elif composite == "saturation":
-		RenderingServer.canvas_item_set_material(_item, _sat_material().get_rid())
+		mat = _sat_material().get_rid()
+	if _pool_mat[i] != mat:
+		RenderingServer.canvas_item_set_material(_item, mat)
+		_pool_mat[i] = mat
 	if recording:
 		rec.append({"op": "layer", "comp": composite})
 
@@ -243,6 +276,7 @@ func draw_layer(layer: C2D, alpha := 1.0) -> void:
 func draw_texture(tex: Texture2D, x: float, y: float, w: float, h: float) -> void:
 	_new_item()
 	RenderingServer.canvas_item_set_transform(_item, xf)
+	_pool_xf[_used - 1] = 1
 	RenderingServer.canvas_item_add_texture_rect(_item, Rect2(x, y, w, h), tex.get_rid(), false, Color(1, 1, 1, global_alpha))
 	_new_item()
 
@@ -678,12 +712,16 @@ func clear_rect(_x: float, _y: float, _w: float, _h: float) -> void:
 
 ## clip(): дальнейшая отрисовка (до restore) обрезается текущим путём.
 func clip() -> void:
-	var holder := RenderingServer.canvas_item_create()
+	if _clips_used == _clips.size():
+		var h := RenderingServer.canvas_item_create()
+		RenderingServer.canvas_item_set_canvas_group_mode(h, RenderingServer.CANVAS_GROUP_MODE_CLIP_ONLY, 4.0, true, 0.0, false)
+		_clips.append(h)
+	var holder: RID = _clips[_clips_used]
+	_clips_used += 1
+	RenderingServer.canvas_item_set_visible(holder, true)
 	RenderingServer.canvas_item_set_parent(holder, _parents.back())
 	RenderingServer.canvas_item_set_draw_index(holder, _seq)
 	_seq += 1
-	_items.append(holder)
-	RenderingServer.canvas_item_set_canvas_group_mode(holder, RenderingServer.CANVAS_GROUP_MODE_CLIP_ONLY, 4.0, true, 0.0, false)
 	var subs := _subs.duplicate()
 	if _cur.size() > 0: subs.append(_cur)
 	for pts in subs:

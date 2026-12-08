@@ -1,5 +1,8 @@
 ## Утилиты из index.html (rand, randi, clamp, lerp, choice, angDiff, lerpAngle, easing …)
 class_name U
+
+## маркер «аргумент не передан» (вместо вариадических функций Godot 4.5+)
+const _NA := &"__no_arg__"
 extends RefCounted
 
 static func rand(a: float, b: float) -> float:
@@ -83,10 +86,13 @@ static func epoch_ms() -> float:
 
 # ---------- помощники для перенесённого JS ----------
 ## конкатенация строк как в JS: целые числа без «.0»
-static func cat(...args: Array) -> String:
+## (до 16 аргументов; без «...args», чтобы работало в Godot 4.3+)
+static func cat(a0 = _NA, a1 = _NA, a2 = _NA, a3 = _NA, a4 = _NA, a5 = _NA, a6 = _NA, a7 = _NA, a8 = _NA, a9 = _NA, a10 = _NA, a11 = _NA, a12 = _NA, a13 = _NA, a14 = _NA, a15 = _NA) -> String:
 	var s := ""
-	for v in args:
-		if v is float and v == floorf(v) and absf(v) < 1e15: s += str(int(v))
+	for v in [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15]:
+		if v is StringName and v == _NA: break
+		if v is String: s += v
+		elif v is float and v == floorf(v) and absf(v) < 1e15: s += str(int(v))
 		elif v == null: s += "undefined"
 		else: s += str(v)
 	return s
@@ -124,7 +130,8 @@ static func js_typeof(v) -> String:
 		TYPE_CALLABLE: return "function"
 	return "object"
 
-static func merged(...args: Array) -> Dictionary:
+static func merged(a0 = _NA, a1 = _NA, a2 = _NA, a3 = _NA, a4 = _NA, a5 = _NA) -> Dictionary:
+	var args := [a0, a1, a2, a3, a4, a5].filter(func(v): return not (v is StringName and v == _NA))
 	var d := {}
 	for a in args:
 		if a is Dictionary: d.merge(a, true)
@@ -136,7 +143,8 @@ static func entries(o) -> Array:
 	return out
 
 ## Object.assign(a, b, …)
-static func assign(a, ...rest: Array):
+static func assign(a, b0 = _NA, b1 = _NA, b2 = _NA, b3 = _NA, b4 = _NA, b5 = _NA):
+	var rest := [b0, b1, b2, b3, b4, b5].filter(func(v): return not (v is StringName and v == _NA))
 	# Object.assign({}, сущность, …) — копия сущности: отсутствующие поля должны читаться как null
 	if a is Dictionary and a.is_empty() and rest.size() > 0 and rest[0] is Obj: a = Obj.new()
 	for b in rest:
@@ -171,7 +179,8 @@ static func new_array(n = 0) -> Array:
 	a.resize(int(n))
 	return a
 
-static func splice(arr: Array, i, n = null, ...items: Array) -> Array:
+static func splice(arr: Array, i, n = null, x0 = _NA, x1 = _NA, x2 = _NA, x3 = _NA, x4 = _NA, x5 = _NA) -> Array:
+	var items := [x0, x1, x2, x3, x4, x5].filter(func(v): return not (v is StringName and v == _NA))
 	i = int(i)
 	if i < 0: i = maxi(0, arr.size() + i)
 	var cnt: int = arr.size() - i if n == null else clampi(int(n), 0, arr.size() - i)

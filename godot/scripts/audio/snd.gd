@@ -25,8 +25,15 @@ var _sfx_gain_target := 1.0
 var _sfx_gain := 1.0
 var _lp: AudioEffectLowPassFilter
 # постоянные голоса
-var _gen: AudioStreamGeneratorPlayback
-var _gen_player: AudioStreamPlayer
+# Постоянные голоса — зацикленные заранее отрендеренные звуки (высота — pitch_scale, громкость — volume_db).
+# Раньше они синтезировались по сэмплу в GDScript (≈22 тыс. итераций в секунду) — это заметно грузило кадр.
+const ENG_BASE := 55.0
+const SIR_BASE := 700.0
+var _p_eng: AudioStreamPlayer
+var _p_skid: AudioStreamPlayer
+var _p_rain: AudioStreamPlayer
+var _p_sir: Array = []
+var _pan_sir: Array = []
 var _eng := { "g": 0.0, "tg": 0.0, "f": 55.0, "tf": 55.0, "ph": 0.0, "z": [0.0, 0.0, 0.0, 0.0] }
 var _skid := { "g": 0.0, "tg": 0.0, "z": [0.0, 0.0, 0.0, 0.0] }
 var _rain := { "g": 0.0, "tg": 0.0, "z": [0.0, 0.0, 0.0, 0.0], "z2": [0.0, 0.0, 0.0, 0.0] }
@@ -60,10 +67,7 @@ func init() -> void:
 	_bq_skid = _biquad('bandpass', 900, 2)
 	_bq_rain_h = _biquad('highpass', 1400, 0.7071)
 	_bq_rain_l = _biquad('lowpass', 7500, 0.7071)
-	var gs := AudioStreamGenerator.new(); gs.mix_rate = SR; gs.buffer_length = 0.15
-	_gen_player = AudioStreamPlayer.new(); _gen_player.stream = gs; _gen_player.bus = "Sfx"
-	add_child(_gen_player); _gen_player.play()
-	_gen = _gen_player.get_stream_playback()
+	_init_loops()
 
 func _bus(nm: String, send: String) -> int:
 	var i := AudioServer.get_bus_index(nm)
@@ -443,47 +447,85 @@ func _process(dt: float) -> void:
 	_lp.cutoff_hz = lerpf(18000, 260, _muffle_cur)
 	_sfx_gain += (_sfx_gain_target - _sfx_gain) * (1 - exp(-dt / 0.15))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Sfx"), linear_to_db(maxf(_sfx_gain, 0.0001)))
-	_fill()
+	_voices(dt)
 
-func _fill() -> void:
-	var n := _gen.get_frames_available()
-	if n <= 0: return
-	var buf := PackedVector2Array(); buf.resize(n)
-	var ke := 1 - exp(-1.0 / (0.08 * SR))
-	var ks := 1 - exp(-1.0 / (0.05 * SR))
-	var kr := 1 - exp(-1.0 / (0.6 * SR))
-	var kf := 1 - exp(-1.0 / (0.025 * SR))
-	var kp := 1 - exp(-1.0 / (0.1 * SR))
-	var eng_on: bool = _eng.g > 0.0003 or _eng.tg > 0
-	var skid_on: bool = _skid.g > 0.0003 or _skid.tg > 0
-	var rain_on: bool = _rain.g > 0.0003 or _rain.tg > 0
-	var s0: Dictionary = _sirens[0]
-	var s1: Dictionary = _sirens[1]
-	var sir_on: bool = s0.g > 0.0003 or s0.tg > 0 or s1.g > 0.0003 or s1.tg > 0
-	if not (eng_on or skid_on or rain_on or sir_on):
-		_gen.push_buffer(buf); return
-	for i in n:
-		var l := 0.0
-		var r := 0.0
-		if eng_on:
-			_eng.g += (_eng.tg - _eng.g) * ke; _eng.f += (_eng.tf - _eng.f) * ke
-			_eng.ph += _eng.f / SR; _eng.ph -= floorf(_eng.ph)
-			var e = _bq(_bq_eng, _eng.z, 2.0 * _eng.ph - 1.0) * _eng.g
-			l += e; r += e
-		if skid_on:
-			_skid.g += (_skid.tg - _skid.g) * ks
-			var s = _bq(_bq_skid, _skid.z, randf() * 2 - 1) * _skid.g
-			l += s; r += s
-		if rain_on:
-			_rain.g += (_rain.tg - _rain.g) * kr
-			var w = _bq(_bq_rain_l, _rain.z2, _bq(_bq_rain_h, _rain.z, randf() * 2 - 1)) * _rain.g
-			l += w; r += w
-		if sir_on:
-			for V in _sirens:
-				V.g += (V.tg - V.g) * ke; V.f += (V.tf - V.f) * kf; V.pan += (V.tpan - V.pan) * kp
-				V.ph += V.f / SR; V.ph -= floorf(V.ph)
-				var x: float = (_osc("triangle", V.ph) + (1.0 if V.ph < 0.5 else -1.0) * 0.18) * V.g
-				var pa: float = (clampf(V.pan, -1, 1) + 1) / 2
-				l += x * cos(pa * PI / 2); r += x * sin(pa * PI / 2)
-		buf[i] = Vector2(l, r)
-	_gen.push_buffer(buf)
+## зацикленный моно-звук
+static func _loop_stream(data: PackedFloat32Array) -> AudioStreamWAV:
+	var bytes := PackedByteArray(); bytes.resize(data.size() * 2)
+	for i in data.size():
+		bytes.encode_s16(i * 2, int(clampf(data[i], -1.0, 1.0) * 32767.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS; w.stereo = false; w.mix_rate = SR; w.data = bytes
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_begin = 0; w.loop_end = data.size()
+	return w
+
+func _loop_player(data: PackedFloat32Array, bus: String) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.stream = _loop_stream(data); p.bus = bus; p.volume_db = -80.0
+	add_child(p); p.play(); p.stream_paused = true
+	return p
+
+func _init_loops() -> void:
+	# мотор: пила 55 Гц (ровно 55 периодов в секунде — шов петли незаметен) → ФНЧ 420 Гц на своей шине, как биквад в оригинале
+	var eng_bus := _bus("Engine", "Sfx")
+	var elp := AudioEffectLowPassFilter.new(); elp.cutoff_hz = 420; elp.resonance = 0.5
+	AudioServer.add_bus_effect(eng_bus, elp)
+	var d := PackedFloat32Array(); d.resize(SR)
+	for i in SR: d[i] = 2.0 * fmod(i * ENG_BASE / SR, 1.0) - 1.0
+	_p_eng = _loop_player(d, "Engine")
+	# визг шин: полосовой шум 900 Гц
+	var z := [0.0, 0.0, 0.0, 0.0]
+	d = PackedFloat32Array(); d.resize(SR * 2)
+	for i in d.size(): d[i] = _bq(_bq_skid, z, randf() * 2 - 1)
+	_p_skid = _loop_player(_xfade(d), "Sfx")
+	# дождь: шум ФВЧ 1400 → ФНЧ 7500
+	var z1 := [0.0, 0.0, 0.0, 0.0]; var z2 := [0.0, 0.0, 0.0, 0.0]
+	d = PackedFloat32Array(); d.resize(SR * 3)
+	for i in d.size(): d[i] = _bq(_bq_rain_l, z2, _bq(_bq_rain_h, z1, randf() * 2 - 1))
+	_p_rain = _loop_player(_xfade(d), "Sfx")
+	# сирены: треугольник + немного меандра, 700 Гц (ровно 700 периодов в секунде); у каждой своя шина с панорамой
+	d = PackedFloat32Array(); d.resize(SR)
+	for i in SR:
+		var ph := fmod(i * SIR_BASE / SR, 1.0)
+		d[i] = (_osc("triangle", ph) + (1.0 if ph < 0.5 else -1.0) * 0.18) / 1.18
+	for k in 2:
+		var b := _bus("Siren%d" % k, "Sfx")
+		var pn := AudioEffectPanner.new()
+		AudioServer.add_bus_effect(b, pn)
+		_pan_sir.append(pn)
+		_p_sir.append(_loop_player(d, "Siren%d" % k))
+
+## мягкий шов петли шума: конец плавно перетекает в начало
+static func _xfade(d: PackedFloat32Array) -> PackedFloat32Array:
+	var n := d.size(); var m := int(SR * 0.05)
+	var out := d.slice(0, n - m)
+	for i in m:
+		var t := float(i) / m
+		out[i] = d[i] * t + d[n - m + i] * (1.0 - t)
+	return out
+
+static func _set_voice(p: AudioStreamPlayer, g: float) -> void:
+	var on := g > 0.0003
+	if p.stream_paused == on: p.stream_paused = not on
+	if on: p.volume_db = linear_to_db(g)
+
+func _voices(dt: float) -> void:
+	var ke := 1 - exp(-dt / 0.08)
+	_eng.g += (_eng.tg - _eng.g) * ke; _eng.f += (_eng.tf - _eng.f) * ke
+	_set_voice(_p_eng, _eng.g)
+	_p_eng.pitch_scale = clampf(_eng.f / ENG_BASE, 0.05, 16.0)
+	_skid.g += (_skid.tg - _skid.g) * (1 - exp(-dt / 0.05))
+	_set_voice(_p_skid, _skid.g)
+	_rain.g += (_rain.tg - _rain.g) * (1 - exp(-dt / 0.6))
+	_set_voice(_p_rain, _rain.g)
+	var kf := 1 - exp(-dt / 0.025)
+	var kp := 1 - exp(-dt / 0.1)
+	for k in 2:
+		var V: Dictionary = _sirens[k]
+		V.g += (V.tg - V.g) * ke; V.f += (V.tf - V.f) * kf; V.pan += (V.tpan - V.pan) * kp
+		var pan := clampf(V.pan, -1.0, 1.0)
+		var pa := (pan + 1.0) / 2.0
+		# равномощная панорама оригинала: в центре по 0.707 на канал, по краям 1
+		_set_voice(_p_sir[k], V.g * 1.18 * maxf(cos(pa * PI / 2), sin(pa * PI / 2)))
+		_p_sir[k].pitch_scale = clampf(V.f / SIR_BASE, 0.05, 16.0)
+		_pan_sir[k].pan = pan

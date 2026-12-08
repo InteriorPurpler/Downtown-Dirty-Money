@@ -64,9 +64,13 @@ func draw_car_damage(c, body, P):
 	var L = c.len / 2.0
 	var W = c.wid / 2.0
 	var sd0 = d.seed
+	var bay = U.g(d, "hoodOff") or d.hood > 0.6
+	if not bay and d.hood <= 0.15 and d.holes.is_empty() and not d.dent.any(func(v): return v >= 1.4):
+		return
 	G.ctx.save()
-	car_body_path(c)
-	G.ctx.clip()
+	if bay:
+		car_body_path(c)
+		G.ctx.clip()
 	# складки металла у вмятин
 	G.ctx.line_cap = "round"
 	for i in range(len(S)):

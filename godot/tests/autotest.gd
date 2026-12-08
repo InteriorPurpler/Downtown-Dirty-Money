@@ -25,6 +25,25 @@ func keys(d: Dictionary) -> void:
 	Inp.keys.clear()
 	for k in d: Inp.keys[k] = true
 
+func key_ev(kc: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.keycode = kc; e.physical_keycode = kc; e.pressed = down
+	Input.parse_input_event(e)
+
+func tap(kc: Key) -> void:
+	key_ev(kc, true); key_ev(kc, false)
+
+func mouse_move(x: float, y: float) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = Vector2(x, y); e.global_position = e.position
+	Input.parse_input_event(e)
+
+func mouse_btn(b: MouseButton, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = b; e.pressed = down
+	e.position = Vector2(Inp.mouse.x, Inp.mouse.y); e.global_position = e.position
+	Input.parse_input_event(e)
+
 func near_car(parked := true):
 	var best = null
 	var bd := 1e9
@@ -37,6 +56,31 @@ func near_car(parked := true):
 var STEPS := [
 	[2.0, "меню", func(): pass],
 	[0.5, "новая игра в слоте 1", func(): Saves.new_game(1)],
+	# ---- настоящие события ввода (как от игрока): мышь, колесо, клавиатура ----
+	[0.5, "ввод: мышь двигается", func():
+		for i in 20: mouse_move(300 + i * 30, 200 + i * 10)],
+	[0.5, "ввод: ЛКМ зажата (огонь)", func(): mouse_btn(MOUSE_BUTTON_LEFT, true)],
+	[0.5, "ввод: ЛКМ отпущена", func(): mouse_btn(MOUSE_BUTTON_LEFT, false)],
+	[0.3, "ввод: колесо", func():
+		mouse_btn(MOUSE_BUTTON_WHEEL_DOWN, true); mouse_btn(MOUSE_BUTTON_WHEEL_UP, true)],
+	[0.3, "ввод: ПКМ", func(): mouse_btn(MOUSE_BUTTON_RIGHT, true); mouse_btn(MOUSE_BUTTON_RIGHT, false)],
+	[1.0, "ввод: W+Shift зажаты", func(): key_ev(KEY_W, true); key_ev(KEY_SHIFT, true)],
+	[0.3, "ввод: отпустить", func(): key_ev(KEY_W, false); key_ev(KEY_SHIFT, false)],
+	[0.5, "ввод: 1–5, Q, Tab, G, F, J, Y, N, M", func():
+		for k in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_Q, KEY_TAB, KEY_G, KEY_F, KEY_J, KEY_Y, KEY_N, KEY_M, KEY_M]: tap(k)],
+	[0.5, "ввод: стрелки", func():
+		for k in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]: tap(k)],
+	[0.5, "ввод: P — пауза", func(): tap(KEY_P)],
+	[0.5, "ввод: Esc — продолжить", func(): tap(KEY_ESCAPE)],
+	[2.0, "ввод: E — сесть в машину", func():
+		var c = near_car(false)
+		G.player.x = c.x + 30; G.player.y = c.y + 30; tap(KEY_E)],
+	[1.5, "ввод: W + Space в машине", func(): key_ev(KEY_W, true); key_ev(KEY_SPACE, true); mouse_btn(MOUSE_BUTTON_LEFT, true)],
+	[2.0, "ввод: E — выйти", func():
+		key_ev(KEY_W, false); key_ev(KEY_SPACE, false); mouse_btn(MOUSE_BUTTON_LEFT, false); tap(KEY_E)],
+	[0.5, "ввод: Esc → пауза, кнопка «Сохранения»", func(): tap(KEY_ESCAPE); Saves.open_saves("pause")],
+	[0.5, "ввод: стрелки и Esc в меню слотов", func(): tap(KEY_DOWN); tap(KEY_UP); tap(KEY_ESCAPE)],
+	[0.5, "ввод: Esc — из паузы", func(): tap(KEY_ESCAPE); keys({})],
 	[3.0, "ходьба + бег", func(): keys({"w": true, "shift": true})],
 	[2.0, "стрельба из пистолета", func():
 		Weapons.give_weapon("pistol", 60); Weapons.select_weapon("pistol"); keys({"d": true}); Inp.mouse.down = true],

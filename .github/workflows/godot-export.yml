@@ -15,6 +15,7 @@ permissions:
 
 env:
   GODOT: "4.7.2"
+  BEFORE: "ba8a5fe"   # версия до исправления лагов — для сравнения
 
 jobs:
   export:
@@ -42,11 +43,37 @@ jobs:
           timeout 600 ../godot-bin --headless --fixed-fps 30 res://tests/autotest.tscn 2>&1 | tee autotest.log
           grep -q "ГОТОВО" autotest.log
           python3 tools/ci_errors.py autotest.log
+      - name: Xvfb + Mesa (настоящая отрисовка)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-utils libgl1-mesa-dri > /dev/null
+      - name: Старая версия для сравнения (${{ env.BEFORE }})
+        if: ${{ env.BEFORE != '' }}
+        run: |
+          git fetch -q --depth=1 origin ${BEFORE}
+          git worktree add -f old FETCH_HEAD
+          cp godot/tests/perf_real.* old/godot/tests/
+          cd old/godot && ../../godot-bin --headless --import > /dev/null 2>&1 || true
+      - name: Редактор — открыть проект, как пользователь (старая и новая версия)
+        run: |
+          for d in old/godot godot; do
+            [ -d $d ] || continue
+            echo "== $d"
+            (cd $d && timeout 120 xvfb-run -a -s "-screen 0 1600x900x24" $GITHUB_WORKSPACE/godot-bin -e --rendering-driver opengl3 --quit-after 900 > editor.log 2>&1 || true)
+            python3 godot/tools/ci_errors.py $d/editor.log > /dev/null || true
+            n=$(grep -vc "^W " errors.txt || true)
+            echo "::notice title=editor $d::ошибок: $n%0A$(head -c 3000 errors.txt | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
+            [ $d = godot ] && [ "$n" != 0 ] && exit 1 || true
+          done
+      - name: Производительность — настоящие кадры (Xvfb + llvmpipe), было / стало
+        run: |
+          for d in old/godot godot; do
+            [ -d $d ] || continue
+            line=$(cd $d && timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" $GITHUB_WORKSPACE/godot-bin --rendering-driver opengl3 --resolution 1280x720 res://tests/perf_real.tscn 2>&1 | grep "\[perf\]" || echo "нет результата")
+            echo "::notice title=perf $d::$line"
+          done
       - name: Скриншоты (Xvfb + Mesa)
         if: ${{ inputs.shots || contains(github.event.head_commit.message, '[shots]') }}
         working-directory: godot
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-utils libgl1-mesa-dri > /dev/null
           mkdir -p tests/shots
           xvfb-run -s "-screen 0 1280x720x24" ../godot-bin --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 30 res://tests/autotest.tscn -- --shots=$PWD/tests/shots 2>&1 | tail -5
           ls tests/shots
@@ -67,3 +94,27 @@ jobs:
         with:
           name: DowntownDirtyMoney-linux
           path: godot/export/DowntownDirtyMoney.x86_64
+
+  compat:
+    # проект должен открываться и работать и в более старых Godot 4.x
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ver: ["4.3", "4.4.1", "4.5.1", "4.6.3"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Godot ${{ matrix.ver }}
+        run: |
+          curl -sSL -o g.zip https://github.com/godotengine/godot/releases/download/${{ matrix.ver }}-stable/Godot_v${{ matrix.ver }}-stable_linux.x86_64.zip
+          unzip -q g.zip && mv Godot_v${{ matrix.ver }}-stable_linux.x86_64 godot-bin
+      - name: Импорт, проверка и автотест
+        working-directory: godot
+        run: |
+          ../godot-bin --headless --import > import.log 2>&1 || true
+          timeout 600 ../godot-bin --headless --fixed-fps 30 res://tests/autotest.tscn > autotest.log 2>&1 || true
+          cat import.log autotest.log > all.log
+          ok=$(grep -c "ГОТОВО" autotest.log || true)
+          python3 tools/ci_errors.py all.log > /dev/null || true
+          echo "::notice title=godot ${{ matrix.ver }}::автотест пройден: $ok; ошибок: $(grep -vc '^W ' errors.txt || true)%0A$(head -c 2500 errors.txt | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
+          [ "$ok" = 1 ] && python3 tools/ci_errors.py all.log
