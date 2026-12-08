@@ -179,6 +179,16 @@ var retained := false                 # true — слой не очищаетс�
 var rec: Array = []
 var recording := false
 
+# Пакет: все сплошные заливки и линии текущего item'а копятся в один массив треугольников и уходят
+# в RenderingServer одной командой (canvas_item_add_triangle_array). В рендерере Compatibility каждая
+# отдельная команда-полигон — это отдельный draw call; без пакетов их было ~24 000 за кадр.
+var _bP := PackedVector2Array()
+var _bC := PackedColorArray()
+var _bI := PackedInt32Array()
+var _queued := false
+static var _queue: Array = []
+static var _hooked := false
+
 func _init(parent_item: RID = RID(), keep := false) -> void:
 	root = RenderingServer.canvas_item_create()
 	if parent_item.is_valid():
@@ -187,7 +197,118 @@ func _init(parent_item: RID = RID(), keep := false) -> void:
 	_add_mat = CanvasItemMaterial.new()
 	_add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_parents = [root]
+	if not _hooked:
+		_hooked = true
+		# страховка: всё недосланное уходит перед отрисовкой кадра
+		RenderingServer.frame_pre_draw.connect(C2D.flush_all)
 	_new_item()
+
+## Дослать накопленные пакеты всех холстов (конец кадра).
+static func flush_all() -> void:
+	for c in _queue:
+		if is_instance_valid(c): c._flush()
+	_queue.clear()
+
+func _flush() -> void:
+	_queued = false
+	if _bI.is_empty():
+		return
+	RenderingServer.canvas_item_add_triangle_array(_item, _bI, _bP, _bC)
+	_bP.clear(); _bC.clear(); _bI.clear()
+
+func _bq() -> void:
+	if not _queued:
+		_queued = true
+		_queue.append(self)
+
+## Добавить в пакет выпуклый многоугольник (веер) одного цвета.
+func _b_fan(pts: PackedVector2Array, c: Color) -> void:
+	var n := pts.size()
+	var b := _bP.size()
+	_bP.append_array(pts)
+	var cols := PackedColorArray(); cols.resize(n); cols.fill(c)
+	_bC.append_array(cols)
+	var j := _bI.size()
+	_bI.resize(j + 3 * (n - 2))
+	for i in range(1, n - 1):
+		_bI[j] = b; _bI[j + 1] = b + i; _bI[j + 2] = b + i + 1
+		j += 3
+	_bq()
+
+## Добавить в пакет произвольные треугольники (индексы относительно pts).
+func _b_tris(pts: PackedVector2Array, idx: PackedInt32Array, cols: PackedColorArray) -> void:
+	var b := _bP.size()
+	_bP.append_array(pts)
+	_bC.append_array(cols)
+	var j := _bI.size()
+	_bI.resize(j + idx.size())
+	for k in idx:
+		_bI[j] = b + k
+		j += 1
+	_bq()
+
+## Круг (скруглённые концы линий) в пакет.
+func _b_circle(p: Vector2, r: float, c: Color) -> void:
+	var segs := clampi(int(r * 1.5) + 6, 8, 24)
+	var pts := PackedVector2Array(); pts.resize(segs)
+	for i in segs:
+		var a := TAU * i / segs
+		pts[i] = p + Vector2(cos(a), sin(a)) * r
+	_b_fan(pts, c)
+
+## Линия шириной w со сглаживанием (по 1 px прозрачной каймы с каждой стороны) и стыками «митра».
+func _b_line(src: PackedVector2Array, w: float, c: Color, square: bool) -> void:
+	var pts := PackedVector2Array()
+	pts.append(src[0])
+	for k in range(1, src.size()):
+		if src[k].distance_squared_to(pts[pts.size() - 1]) > 0.0001: pts.append(src[k])
+	var n := pts.size()
+	if n < 2:
+		return
+	var hw := w * 0.5
+	var core := maxf(hw - 0.5, 0.0)
+	var outer := hw + 0.5
+	if square:
+		pts[0] -= (pts[1] - pts[0]).normalized() * hw
+		pts[n - 1] += (pts[n - 1] - pts[n - 2]).normalized() * hw
+	var ce := Color(c.r, c.g, c.b, 0.0)
+	var b := _bP.size()
+	var P := PackedVector2Array(); P.resize(n * 4)
+	var C := PackedColorArray(); C.resize(n * 4)
+	var prev_n := Vector2.ZERO
+	for k in n:
+		var nm: Vector2
+		if k < n - 1:
+			var d := (pts[k + 1] - pts[k]).normalized()
+			var n1 := Vector2(-d.y, d.x)
+			if k == 0:
+				nm = n1
+			else:
+				nm = prev_n + n1
+				var l := nm.length()
+				if l < 0.001: nm = n1
+				else:
+					nm /= l
+					nm /= maxf(nm.dot(n1), 0.25)
+			prev_n = n1
+		else:
+			nm = prev_n
+		var p := pts[k]
+		var q := k * 4
+		P[q] = p + nm * outer; P[q + 1] = p + nm * core; P[q + 2] = p - nm * core; P[q + 3] = p - nm * outer
+		C[q] = ce; C[q + 1] = c; C[q + 2] = c; C[q + 3] = ce
+	_bP.append_array(P)
+	_bC.append_array(C)
+	var j := _bI.size()
+	_bI.resize(j + (n - 1) * 18)
+	for k in n - 1:
+		var a0 := b + k * 4
+		var a1 := a0 + 4
+		for s in 3:
+			_bI[j] = a0 + s; _bI[j + 1] = a0 + s + 1; _bI[j + 2] = a1 + s + 1
+			_bI[j + 3] = a0 + s; _bI[j + 4] = a1 + s + 1; _bI[j + 5] = a1 + s
+			j += 6
+	_bq()
 
 func free_all() -> void:
 	clear_frame()
@@ -202,6 +323,7 @@ func items_used() -> int:
 
 ## Начало кадра: всё, что было нарисовано, стирается.
 func clear_frame() -> void:
+	_bP.clear(); _bC.clear(); _bI.clear()
 	for i in _used:
 		RenderingServer.canvas_item_clear(_pool[i])
 	for i in _clips_used:
@@ -228,6 +350,7 @@ func set_visible(v: bool) -> void:
 	RenderingServer.canvas_item_set_visible(root, v)
 
 func _new_item() -> void:
+	if not _bI.is_empty(): _flush()
 	var parent: RID = _parents.back()
 	var i := _used
 	if i == _pool.size():
@@ -516,10 +639,13 @@ func _fill_poly(pts: PackedVector2Array, convex: bool, st) -> void:
 	var c := _style_color(st)
 	if c.a <= 0.002:
 		return
-	var cols := PackedColorArray()
-	cols.resize(pts.size())
-	cols.fill(c)
-	RenderingServer.canvas_item_add_triangle_array(_item, idx, pts, cols)
+	if convex:
+		_b_fan(pts, c)
+	else:
+		var cols := PackedColorArray()
+		cols.resize(pts.size())
+		cols.fill(c)
+		_b_tris(pts, idx, cols)
 	if recording:
 		rec.append({"op": "tri", "p": pts, "i": idx, "c": [c.r, c.g, c.b, c.a]})
 
@@ -570,6 +696,7 @@ func _fill_grad(pts: PackedVector2Array, idx: PackedInt32Array, g: Grad) -> void
 			tex = _grad_tex(g, 0)
 			var v := Vector2(g.x1 - g.x0, g.y1 - g.y0); var l2 := maxf(0.000001, v.length_squared()); var p0 := Vector2(g.x0, g.y0)
 			for j in pts.size(): UV[j] = Vector2((inv * pts[j] - p0).dot(v) / l2, 0.5)
+		if not _bI.is_empty(): _flush()
 		RenderingServer.canvas_item_add_triangle_array(_item, idx, pts, W, UV, PackedInt32Array(), PackedFloat32Array(), tex.get_rid())
 		return
 	var P := PackedVector2Array()
@@ -606,7 +733,7 @@ func _fill_grad(pts: PackedVector2Array, idx: PackedInt32Array, g: Grad) -> void
 		for j in pts.size():
 			var c3: Color = g.at(inv * pts[j]); c3.a *= global_alpha; c3 = _cc(c3)
 			C.append(c3)
-	RenderingServer.canvas_item_add_triangle_array(_item, I, P, C)
+	_b_tris(P, I, C)
 	if recording:
 		rec.append({"op": "trig", "p": P, "i": I, "c": C})
 
@@ -637,17 +764,15 @@ func _polyline(pts: PackedVector2Array, w: float, c: Color) -> void:
 	if w < 1.0:
 		cc.a *= maxf(w, 0.25)
 		ww = 1.0
-	RenderingServer.canvas_item_add_polyline(_item, pts, PackedColorArray([cc]), ww, true)
+	_b_line(pts, ww, cc, line_cap == "square")
 	if recording:
 		rec.append({"op": "line", "p": pts, "w": ww, "c": [cc.r, cc.g, cc.b, cc.a], "cap": line_cap})
 	if line_cap == "round" and ww > 2.0:
-		RenderingServer.canvas_item_add_circle(_item, pts[0], ww * 0.5, cc)
-		RenderingServer.canvas_item_add_circle(_item, pts[pts.size() - 1], ww * 0.5, cc)
-		if pts.size() > 2:
+		_b_circle(pts[0], ww * 0.5, cc)
+		_b_circle(pts[pts.size() - 1], ww * 0.5, cc)
+		if pts.size() > 2 and line_join == "round":
 			for k in range(1, pts.size() - 1):
-				RenderingServer.canvas_item_add_circle(_item, pts[k], ww * 0.5, cc)
-	elif line_cap == "square" and ww > 2.0:
-		pass
+				_b_circle(pts[k], ww * 0.5, cc)
 
 func _dashed(pts: PackedVector2Array, w: float, c: Color) -> void:
 	var sf := _sf()
@@ -768,6 +893,7 @@ func fill_text(s: String, x: float, y: float) -> void:
 	if c.a <= 0.002 or s == "":
 		return
 	var o := _text_origin(s, x, y)
+	if not _bI.is_empty(): _flush()
 	RenderingServer.canvas_item_add_set_transform(_item, xf)
 	font(f[0]).draw_string(_item, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, f[1], c)
 	RenderingServer.canvas_item_add_set_transform(_item, Transform2D.IDENTITY)
@@ -779,6 +905,7 @@ func stroke_text(s: String, x: float, y: float) -> void:
 	var f := parse_font(font_str)
 	var c := _style_color(stroke_style)
 	var o := _text_origin(s, x, y)
+	if not _bI.is_empty(): _flush()
 	RenderingServer.canvas_item_add_set_transform(_item, xf)
 	font(f[0]).draw_string_outline(_item, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, f[1], int(ceil(line_width)), c)
 	RenderingServer.canvas_item_add_set_transform(_item, Transform2D.IDENTITY)

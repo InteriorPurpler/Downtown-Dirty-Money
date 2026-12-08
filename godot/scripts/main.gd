@@ -24,6 +24,7 @@ func _resize() -> void:
 func _process(dt: float) -> void:
 	G.ctx.clear_frame()
 	Loop.loop(dt)
+	C2D.flush_all()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and G.player:
